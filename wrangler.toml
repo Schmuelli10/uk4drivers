@@ -1,0 +1,31 @@
+name = "uk4drivers"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+# The website files
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+# The licence database. After creating it in Cloudflare (Storage & Databases → D1 → Create, name "uk4drivers"),
+# paste its Database ID below.
+[[d1_databases]]
+binding = "DB"
+database_name = "uk4drivers"
+database_id = "212c1207-00b8-41a5-b22b-3c97f19144e5"
+
+[vars]
+SITE_URL = "https://uk4drivers.co.uk"
+CANONICAL_HOST = "uk4drivers.co.uk"
+EMAIL_FROM = "uk4drivers <licences@uk4drivers.co.uk>"
+EMAIL_REPLY_TO = ""
+STRIPE_REQUIRE_TERMS = "false"
+
+# Secrets — set these in Cloudflare (Worker → Settings → Variables and Secrets), NEVER in this file:
+#   STRIPE_SECRET_KEY        sk_live_... (or sk_test_... while testing)
+#   STRIPE_WEBHOOK_SECRET    whsec_...
+#   LICENCE_SIGNING_SECRET   long random string – must match the one inside the Licence Manager driver
+#   ADMIN_PASSWORD           your admin portal password
+#   ADMIN_SESSION_SECRET     long random string
+#   RESEND_API_KEY           (optional) re_... to email licence keys

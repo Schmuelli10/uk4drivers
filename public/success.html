@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Thank you – uk4drivers</title>
+<style>
+  body{margin:0;background:#0f1720;color:#e6edf3;font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .box{max-width:560px;margin:24px;padding:32px;background:#17212c;border:1px solid #263445;border-radius:8px}
+  h1{margin-top:0;font-size:24px}.key{font:600 19px ui-monospace,Consolas,monospace;background:#0c131a;border:1px solid #263445;padding:10px 14px;border-radius:6px;margin:8px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}
+  button{background:#3fb6a8;color:#06201d;border:0;border-radius:4px;padding:5px 12px;font-weight:600;cursor:pointer}
+  .muted{color:#8b9bab}a{color:#3fb6a8}ol{padding-left:20px}
+</style>
+</head>
+<body>
+<div class="box" id="box"><h1>Getting your licence…</h1><p class="muted">This only takes a moment.</p></div>
+<script>
+(async function () {
+  const box = document.getElementById('box');
+  const id = new URLSearchParams(location.search).get('session_id');
+  const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  if (!id) { box.innerHTML = '<h1>No order found</h1><p>If you have paid, please <a href="/contact.html">contact us</a>.</p>'; return; }
+  for (let i = 0; i < 15; i++) {
+    try {
+      const r = await fetch('/api/order?session_id=' + encodeURIComponent(id));
+      const d = await r.json();
+      if (d.status === 'ready') {
+        box.innerHTML = `<h1>Thank you${d.name ? ', ' + esc(d.name.split(' ')[0]) : ''}!</h1>
+          <p>Your <b>${esc(d.product)}</b> licence key${d.keys.length > 1 ? 's' : ''}:</p>
+          ${d.keys.map((k) => `<div class="key"><span>${esc(k)}</span><button onclick="navigator.clipboard.writeText('${esc(k)}');this.textContent='Copied'">Copy</button></div>`).join('')}
+          <p class="muted">${d.email ? 'A copy has been emailed to ' + esc(d.email) + '. ' : ''}Keep this safe. Each key activates one Control4 controller.</p>
+          <h2 style="font-size:18px">Activating</h2>
+          <ol><li>Download the driver and the <b>uk4drivers Licence Manager</b> from the <a href="/drivers/${esc(d.product_code)}.html">driver page</a>.</li>
+          <li>Add the Licence Manager to the project in Composer Pro (one per project).</li>
+          <li>Paste the key into <b>Licence Key 1</b> (or the next empty one). It activates within a few seconds.</li></ol>`;
+        return;
+      }
+      if (d.status === 'unpaid') { box.innerHTML = '<h1>Payment not completed</h1><p>Your payment hasn\'t gone through yet. If money has left your account, please <a href="/contact.html">contact us</a>.</p>'; return; }
+    } catch (e) {}
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  box.innerHTML = '<h1>Payment received</h1><p>Your licence key is on its way to your email. If it hasn\'t arrived in 10 minutes, please <a href="/contact.html">contact us</a> with your payment receipt.</p>';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+// End-to-end tests: runs the real Worker against an in-memory SQLite "D1" and a fake Stripe.
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import worker from '../src/index.js';
+import { signingString } from '../src/licence.js';
+
+// ---------- fake D1 ----------
+function makeD1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
+  const stmt = (sql, args = []) => ({
+    sql, args,
+    bind: (...a) => stmt(sql, a),
+    first: async () => db.prepare(sql).get(...args) ?? null,
+    all: async () => ({ results: db.prepare(sql).all(...args) }),
+    run: async () => { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
+  });
+  return {
+    raw: db,
+    prepare: (sql) => stmt(sql),
+    batch: async (list) => { db.exec('BEGIN'); try { const out = []; for (const s of list) out.push(await s.run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } },
+  };
+}
+
+// ---------- fake Stripe ----------
+const stripeCalls = [];
+let fakeSession = null;
+globalThis.fetch = async (url, opts = {}) => {
+  url = String(url);
+  stripeCalls.push({ url, opts });
+  if (url.startsWith('https://api.stripe.com/v1/checkout/sessions') && opts.method === 'POST') {
+    return new Response(JSON.stringify({ id: 'cs_test_abc1234567', url: 'https://checkout.stripe.com/pay/cs_test_abc1234567' }), { status: 200 });
+  }
+  if (url.startsWith('https://api.stripe.com/v1/checkout/sessions/')) {
+    return new Response(JSON.stringify(fakeSession), { status: 200 });
+  }
+  if (url.startsWith('https://api.resend.com')) return new Response('{}', { status: 200 });
+  throw new Error('unexpected fetch ' + url);
+};
+
+const env = {
+  DB: makeD1(),
+  ASSETS: { fetch: async () => new Response('static', { status: 200 }) },
+  SITE_URL: 'https://uk4drivers.co.uk',
+  CANONICAL_HOST: 'uk4drivers.co.uk',
+  STRIPE_SECRET_KEY: 'sk_test_x',
+  STRIPE_WEBHOOK_SECRET: 'whsec_testsecret',
+  LICENCE_SIGNING_SECRET: 'sign-secret-123',
+  ADMIN_PASSWORD: 'correct horse',
+  ADMIN_SESSION_SECRET: 'sess-secret',
+  RESEND_API_KEY: 're_x', EMAIL_FROM: 'uk4drivers <licences@uk4drivers.co.uk>',
+};
+
+const BASE = 'https://uk4drivers.co.uk';
+const call = (path, init) => worker.fetch(new Request(BASE + path, init), env);
+const check = async (body) => (await call('/api/v1/check', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } })).json();
+const verifySig = (r) => createHmac('sha256', env.LICENCE_SIGNING_SECRET).update(signingString(r.mac, r.nonce, r.ts, r.products)).digest('hex') === r.sig;
+
+let passed = 0;
+const test = async (name, fn) => { await fn(); passed++; console.log('  ✓ ' + name); };
+
+const MAC_A = '00:0F:FF:11:22:33', MAC_B = '000FFF445566';
+
+console.log('Licence API');
+await test('new controller gets a 14-day trial, signed', async () => {
+  const r = await check({ mac: MAC_A, nonce: 'abcdefgh1', host: 'EA1', project: 'Smith House', version: '1.0', products: ['hive'] });
+  assert.equal(r.ok, true);
+  assert.equal(r.mac, '000FFF112233');
+  assert.deepEqual(r.products.hive, { state: 'trial', days_left: 14 });
+  assert.ok(verifySig(r), 'signature must verify');
+});
+await test('reinstalling does not reset the trial; expires after 14 days', async () => {
+  env.DB.raw.prepare('UPDATE trials SET started_at = started_at - 15*86400').run();
+  const r = await check({ mac: MAC_A, nonce: 'abcdefgh2', products: ['hive'] });
+  assert.deepEqual(r.products.hive, { state: 'expired', days_left: 0 });
+});
+await test('tampered response fails signature check', async () => {
+  const r = await check({ mac: MAC_A, nonce: 'abcdefgh3', products: ['hive'] });
+  r.products.hive.state = 'licensed';
+  assert.equal(verifySig(r), false);
+});
+await test('rejects bad input', async () => {
+  assert.equal((await check({ mac: 'nope', nonce: 'abcdefgh' })).ok, false);
+  assert.equal((await check({ mac: MAC_A, nonce: 'x' })).ok, false);
+});
+
+console.log('Stripe');
+await test('Buy button redirects to Stripe with £79 GBP, adjustable quantity', async () => {
+  const fd = new FormData(); fd.set('product', 'hive');
+  const res = await call('/api/checkout', { method: 'POST', body: fd });
+  assert.equal(res.status, 303);
+  assert.match(res.headers.get('location'), /checkout\.stripe\.com/);
+  const sent = new URLSearchParams(stripeCalls.at(-1).opts.body);
+  assert.equal(sent.get('line_items[0][price_data][currency]'), 'gbp');
+  assert.equal(sent.get('line_items[0][price_data][unit_amount]'), '7900');
+  assert.equal(sent.get('metadata[product_code]'), 'hive');
+  assert.match(sent.get('success_url'), /\{CHECKOUT_SESSION_ID\}/);
+});
+await test('unknown product rejected', async () => {
+  const fd = new FormData(); fd.set('product', 'nothing');
+  assert.equal((await call('/api/checkout', { method: 'POST', body: fd })).status, 400);
+});
+
+const webhook = (payload, secret = env.STRIPE_WEBHOOK_SECRET, t = Math.floor(Date.now() / 1000)) => {
+  const sig = createHmac('sha256', secret).update(`${t}.${payload}`).digest('hex');
+  return call('/api/stripe/webhook', { method: 'POST', body: payload, headers: { 'stripe-signature': `t=${t},v1=${sig}` } });
+};
+fakeSession = {
+  id: 'cs_test_paid000001', payment_status: 'paid', amount_total: 15800, metadata: { product_code: 'hive' },
+  customer_details: { email: 'installer@example.co.uk', name: 'Jo Bloggs' }, line_items: { data: [{ quantity: 2 }] },
+};
+const event = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id: 'cs_test_paid000001' } } });
+
+await test('webhook with bad signature rejected', async () => {
+  assert.equal((await webhook(event, 'whsec_wrong')).status, 400);
+  assert.equal((await webhook(event, undefined, 1000)).status, 400); // too old
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) n FROM licences').get().n, 0);
+});
+await test('paid webhook issues 2 keys (qty 2) and emails them', async () => {
+  assert.equal((await webhook(event)).status, 200);
+  const rows = env.DB.raw.prepare('SELECT * FROM licences').all();
+  assert.equal(rows.length, 2);
+  assert.match(rows[0].licence_key, /^UK4-[2-9A-Z]{5}-[2-9A-Z]{5}-[2-9A-Z]{5}-[2-9A-Z]{5}$/);
+  assert.equal(rows[0].amount_pence, 7900);
+  assert.ok(stripeCalls.some((c) => c.url.includes('resend.com')));
+});
+await test('repeated webhook does not double-issue', async () => {
+  await webhook(event); await webhook(event);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) n FROM licences').get().n, 2);
+});
+let keys;
+await test('success page lookup returns the keys', async () => {
+  const d = await (await call('/api/order?session_id=cs_test_paid000001')).json();
+  assert.equal(d.status, 'ready'); assert.equal(d.keys.length, 2); keys = d.keys;
+});
+await test('unpaid session issues nothing', async () => {
+  fakeSession = { ...fakeSession, id: 'cs_test_unpaid0001', payment_status: 'unpaid' };
+  const d = await (await call('/api/order?session_id=cs_test_unpaid0001')).json();
+  assert.equal(d.status, 'unpaid');
+});
+
+console.log('Activation');
+await test('entering a key on controller A activates it (key typed in lower case with spaces)', async () => {
+  const r = await check({ mac: MAC_A, nonce: 'abcdefgh4', project: 'Smith House', keys: [' ' + keys[0].toLowerCase() + ' '], products: ['hive'] });
+  assert.deepEqual(r.products.hive, { state: 'licensed', days_left: 0 });
+  assert.equal(r.keys[keys[0]].result, 'active_here');
+  assert.ok(verifySig(r));
+});
+await test('stays licensed on later checks without re-sending the key', async () => {
+  const r = await check({ mac: MAC_A, nonce: 'abcdefgh5', products: ['hive'] });
+  assert.equal(r.products.hive.state, 'licensed');
+});
+await test('same key on controller B is refused; B gets its own trial', async () => {
+  const r = await check({ mac: MAC_B, nonce: 'abcdefgh6', keys: [keys[0]], products: ['hive'] });
+  assert.equal(r.keys[keys[0]].result, 'in_use_elsewhere');
+  assert.equal(r.products.hive.state, 'trial');
+});
+await test('invalid key reported', async () => {
+  const r = await check({ mac: MAC_B, nonce: 'abcdefgh7', keys: ['UK4-AAAAA-AAAAA-AAAAA-AAAAA', 'rubbish'], products: [] });
+  assert.equal(r.keys['UK4-AAAAA-AAAAA-AAAAA-AAAAA'].result, 'invalid');
+  assert.equal(r.keys['rubbish'].result, 'invalid');
+});
+await test('Pyronix on same controller is tracked separately (trial)', async () => {
+  const r = await check({ mac: MAC_A, nonce: 'abcdefgh8', products: ['hive', 'pyronix'] });
+  assert.equal(r.products.hive.state, 'licensed');
+  assert.equal(r.products.pyronix.state, 'trial');
+});
+
+console.log('Admin portal');
+let cookie;
+await test('admin pages need login', async () => {
+  const res = await call('/admin/licences');
+  assert.equal(res.status, 303); assert.equal(res.headers.get('location'), '/admin/login');
+});
+await test('wrong password refused, right password logs in', async () => {
+  const bad = new FormData(); bad.set('password', 'nope');
+  assert.match(await (await call('/admin/login', { method: 'POST', body: bad })).text(), /Wrong password/);
+  const good = new FormData(); good.set('password', 'correct horse');
+  const res = await call('/admin/login', { method: 'POST', body: good });
+  assert.equal(res.status, 303);
+  cookie = res.headers.get('set-cookie').split(';')[0];
+});
+const admin = (path, init = {}) => call(path, { ...init, headers: { cookie, ...(init.headers || {}) } });
+await test('every admin page renders', async () => {
+  for (const p of ['/admin', '/admin/licences', '/admin/licences?q=Jo', '/admin/customers', '/admin/trials', '/admin/issue', '/admin/products', '/admin/licence/1']) {
+    const res = await admin(p);
+    assert.equal(res.status, 200, p);
+    const t = await res.text();
+    assert.ok(!t.includes('undefined'), p + ' shows undefined');
+  }
+  const lic = await (await admin('/admin/licences')).text();
+  assert.ok(lic.includes('Smith House') && lic.includes('installer@example.co.uk'));
+  const dash = await (await admin('/admin')).text();
+  assert.ok(dash.includes('£158.00'));
+});
+await test('revoke stops the driver; reinstate restores it', async () => {
+  const id = env.DB.raw.prepare('SELECT id FROM licences WHERE licence_key=?').get(keys[0]).id;
+  await admin(`/admin/licence/${id}/revoke`, { method: 'POST' });
+  assert.equal((await check({ mac: MAC_A, nonce: 'abcdefgh9', products: ['hive'] })).products.hive.state, 'revoked');
+  await admin(`/admin/licence/${id}/reinstate`, { method: 'POST' });
+  assert.equal((await check({ mac: MAC_A, nonce: 'abcdefgh10', products: ['hive'] })).products.hive.state, 'licensed');
+});
+await test('release lets the key move to controller B', async () => {
+  const id = env.DB.raw.prepare('SELECT id FROM licences WHERE licence_key=?').get(keys[0]).id;
+  await admin(`/admin/licence/${id}/unbind`, { method: 'POST' });
+  const r = await check({ mac: MAC_B, nonce: 'abcdefgh11', keys: [keys[0]], products: ['hive'] });
+  assert.equal(r.products.hive.state, 'licensed');
+});
+await test('manual licence issue (beta tester)', async () => {
+  const fd = new FormData(); fd.set('product', 'pyronix'); fd.set('qty', '1'); fd.set('name', 'Beta Tester'); fd.set('notes', 'beta');
+  const t = await (await admin('/admin/issue', { method: 'POST', body: fd })).text();
+  assert.match(t, /UK4-[2-9A-Z]{5}/);
+});
+await test('extend trial', async () => {
+  env.DB.raw.prepare("UPDATE trials SET started_at = started_at - 20*86400 WHERE product_code='pyronix'").run();
+  assert.equal((await check({ mac: MAC_A, nonce: 'abcdefgh12', products: ['pyronix'] })).products.pyronix.state, 'expired');
+  const fd = new FormData(); fd.set('mac', '000FFF112233'); fd.set('product', 'pyronix'); fd.set('action', 'extend'); fd.set('days', '10');
+  await admin('/admin/trials', { method: 'POST', body: fd });
+  assert.equal((await check({ mac: MAC_A, nonce: 'abcdefgh13', products: ['pyronix'] })).products.pyronix.state, 'trial');
+});
+await test('cross-site POST blocked', async () => {
+  const res = await admin('/admin/licence/1/revoke', { method: 'POST', headers: { origin: 'https://evil.example' } });
+  assert.equal(res.status, 403);
+});
+await test('add a new driver product (e.g. Ring)', async () => {
+  const fd = new FormData(); fd.set('code', 'Ring'); fd.set('name', 'Ring Doorbell'); fd.set('price', '79'); fd.set('trial_days', '14'); fd.set('active', '1');
+  await admin('/admin/products', { method: 'POST', body: fd });
+  assert.equal(env.DB.raw.prepare("SELECT price_pence FROM products WHERE code='ring'").get().price_pence, 7900);
+});
+
+console.log('Site');
+await test('www redirects to main domain; static pages served', async () => {
+  const r = await worker.fetch(new Request('https://www.uk4drivers.co.uk/x'), env);
+  assert.equal(r.status, 301);
+  assert.equal(await (await call('/')).text(), 'static');
+});
+
+console.log(`\n${passed} tests passed`);

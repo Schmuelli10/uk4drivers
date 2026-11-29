@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+.dev.vars
+SETUP.md
+c4/
+dist/
+*.zip

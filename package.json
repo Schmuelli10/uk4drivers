@@ -1,0 +1,10 @@
+{
+  "name": "uk4drivers",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --no-warnings test/run.mjs",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute uk4drivers --remote --file=schema.sql"
+  }
+}
