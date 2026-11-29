@@ -74,3 +74,20 @@ export async function logEvent(env, kind, detail) {
 
 export const fmtDate = (t) => (t ? new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 16) : '—');
 export const fmtGBP = (p) => '£' + (Number(p || 0) / 100).toFixed(2);
+
+// Project codes: 8 characters shown as XXXX-XXXX (same unambiguous alphabet as licence keys)
+export function newProjectCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  let s = '';
+  for (let i = 0; i < 8; i++) s += KEY_ALPHABET[bytes[i] % KEY_ALPHABET.length];
+  return `${s.slice(0, 4)}-${s.slice(4)}`;
+}
+export function normaliseProjectCode(c) {
+  const raw = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : null;
+}
+export async function ensureControllersTable(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS controllers (
+    mac TEXT PRIMARY KEY, project_code TEXT NOT NULL UNIQUE, controller_host TEXT, project_name TEXT,
+    first_seen INTEGER NOT NULL, last_seen INTEGER)`).run();
+}

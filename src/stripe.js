@@ -1,5 +1,5 @@
 // Stripe Checkout, webhook and order fulfilment (no Stripe library needed)
-import { json, now, hmacHex, safeEqual, newLicenceKey, logEvent, esc } from './lib.js';
+import { json, now, hmacHex, safeEqual, newLicenceKey, logEvent, esc, normaliseProjectCode, ensureControllersTable } from './lib.js';
 
 const STRIPE = 'https://api.stripe.com/v1';
 
@@ -42,6 +42,15 @@ export async function handleCheckout(request, env) {
     'custom_text[submit][message]':
       'Your licence key is shown straight after payment and emailed to you. By paying you ask for immediate access to the digital download and agree that the 14-day cancellation right ends once the key is activated.',
   };
+  // Project code: links the licence to the customer's controller so it activates by itself
+  params['custom_fields[0][key]'] = 'project_code';
+  params['custom_fields[0][label][type]'] = 'custom';
+  params['custom_fields[0][label][custom]'] = 'Project code (from Licence Manager)';
+  params['custom_fields[0][type]'] = 'text';
+  params['custom_fields[0][optional]'] = 'true';
+  params['custom_fields[0][text][maximum_length]'] = '12';
+  const pc = normaliseProjectCode(form?.get('project_code'));
+  if (pc) params['custom_fields[0][text][default_value]'] = pc;
   if (env.STRIPE_REQUIRE_TERMS === 'true') params['consent_collection[terms_of_service]'] = 'required';
 
   const session = await stripe(env, 'POST', '/checkout/sessions', params);
@@ -84,17 +93,43 @@ export async function fulfil(env, sessionId) {
   await env.DB.batch(stmts);
   await logEvent(env, 'order', { sessionId, code, qty, email, amount: s.amount_total });
 
-  const order = { status: 'ready', product: product.name, product_code: code, email, name, keys, emailed: !!(env.RESEND_API_KEY && env.EMAIL_FROM) };
+  // If a project code was given, bind the first licence to that controller straight away
+  const typed = (s.custom_fields || []).find((c) => c.key === 'project_code')?.text?.value;
+  const pc = normaliseProjectCode(typed);
+  let project = null;
+  if (typed) project = await bindToProject(env, keys[0], pc);
+
+  const order = { status: 'ready', product: product.name, product_code: code, email, name, keys, emailed: !!(env.RESEND_API_KEY && env.EMAIL_FROM),
+    project_code: pc || (typed ? String(typed).slice(0, 20) : null), project: project };
   await sendKeysEmail(env, order).catch((e) => logEvent(env, 'email_failed', String(e)));
   return order;
+}
+
+// Bind a licence to the controller with this project code. Returns { ok, name } or { ok:false, reason }
+export async function bindToProject(env, key, projectCode) {
+  if (!projectCode) return { ok: false, reason: 'not_found' };
+  await ensureControllersTable(env);
+  const ctl = await env.DB.prepare('SELECT * FROM controllers WHERE project_code = ?').bind(projectCode).first();
+  if (!ctl) return { ok: false, reason: 'not_found' };
+  const r = await env.DB.prepare('UPDATE licences SET controller_mac = ?, controller_host = ?, project_name = ?, activated_at = ? WHERE licence_key = ? AND controller_mac IS NULL')
+    .bind(ctl.mac, ctl.controller_host, ctl.project_name, now(), key).run();
+  await logEvent(env, 'bound_to_project', { key, projectCode, ok: !!r.meta?.changes });
+  return { ok: !!r.meta?.changes, name: ctl.project_name || null, code: projectCode };
 }
 
 async function loadOrder(env, sessionId) {
   const o = await env.DB.prepare('SELECT o.*, p.name AS pname FROM orders o JOIN products p ON p.code = o.product_code WHERE stripe_session_id = ?').bind(sessionId).first();
   if (!o) return { status: 'pending' };
-  const rows = (await env.DB.prepare('SELECT licence_key FROM licences WHERE stripe_session_id = ? ORDER BY id').bind(sessionId).all()).results;
+  const rows = (await env.DB.prepare('SELECT licence_key, controller_mac, project_name FROM licences WHERE stripe_session_id = ? ORDER BY id').bind(sessionId).all()).results;
   if (!rows.length) return { status: 'pending' };
-  return { status: 'ready', product: o.pname, product_code: o.product_code, email: o.customer_email, name: o.customer_name, keys: rows.map((r) => r.licence_key), emailed: !!(env.RESEND_API_KEY && env.EMAIL_FROM) };
+  let project = null;
+  if (rows[0].controller_mac) {
+    await ensureControllersTable(env);
+    const c = await env.DB.prepare('SELECT project_code, project_name FROM controllers WHERE mac = ?').bind(rows[0].controller_mac).first();
+    if (c) project = { ok: true, name: c.project_name, code: c.project_code };
+  }
+  return { status: 'ready', product: o.pname, product_code: o.product_code, email: o.customer_email, name: o.customer_name, keys: rows.map((r) => r.licence_key),
+    emailed: !!(env.RESEND_API_KEY && env.EMAIL_FROM), project, project_code: project?.code || null };
 }
 
 // GET /api/order?session_id=cs_...  (used by success.html)
@@ -134,8 +169,9 @@ export async function sendKeysEmail(env, order) {
     <p>Hi${order.name ? ' ' + esc(order.name.split(' ')[0]) : ''},</p>
     <p>Thanks for buying the <b>${esc(order.product)}</b> Control4 driver. Your licence key${order.keys.length > 1 ? 's are' : ' is'}:</p>
     <ul>${list}</ul>
-    <p><b>To activate:</b> add the <i>uk4drivers Licence Manager</i> driver to the project (one per project), paste the key into a
-    <i>Licence Key</i> property, and the driver activates within a few seconds. Each key works on one controller.</p>
+    ${order.project?.ok ? `<p><b>Already linked to project ${esc(order.project.code)}${order.project.name ? ' (' + esc(order.project.name) + ')' : ''}.</b>
+    It activates by itself within a few minutes, or straight away if you run <i>Check Licences Now</i> on the Licence Manager. Keep the key for your records.</p>` :
+    `<p><b>To activate:</b> paste the key into a <i>Licence Key</i> property on the <i>uk4drivers Licence Manager</i> driver (one per project). Each key works on one controller.</p>`}
     <p>Downloads and install guides: <a href="${esc(env.SITE_URL)}">${esc(env.SITE_URL)}</a></p>
     <p>uk4drivers</p>`;
   const res = await fetch('https://api.resend.com/emails', {

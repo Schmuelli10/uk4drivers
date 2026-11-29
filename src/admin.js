@@ -1,6 +1,7 @@
 // Admin portal: /admin  (password protected)
 import { html, now, hmacHex, sha256Hex, safeEqual, esc, fmtDate, fmtGBP, newLicenceKey, logEvent } from './lib.js';
-import { sendKeysEmail } from './stripe.js';
+import { sendKeysEmail, bindToProject } from './stripe.js';
+import { normaliseProjectCode, ensureControllersTable } from './lib.js';
 import { ensureMessagesTable } from './contact.js';
 
 const COOKIE = 'uk4_admin';
@@ -114,32 +115,42 @@ export async function handleAdmin(request, env) {
     const q = (url.searchParams.get('q') || '').trim();
     const product = url.searchParams.get('product') || '';
     const like = `%${q}%`;
-    const rows = await all(`SELECT l.*, p.name AS pname FROM licences l JOIN products p ON p.code=l.product_code
-      WHERE (?1 = '' OR l.licence_key LIKE ?2 OR l.customer_email LIKE ?2 OR l.customer_name LIKE ?2 OR l.controller_mac LIKE ?2 OR l.project_name LIKE ?2)
+    await ensureControllersTable(env);
+    const rows = await all(`SELECT l.*, p.name AS pname, c.project_code AS pcode FROM licences l JOIN products p ON p.code=l.product_code
+      LEFT JOIN controllers c ON c.mac = l.controller_mac
+      WHERE (?1 = '' OR l.licence_key LIKE ?2 OR l.customer_email LIKE ?2 OR l.customer_name LIKE ?2 OR l.controller_mac LIKE ?2 OR l.project_name LIKE ?2 OR c.project_code LIKE ?2)
         AND (?3 = '' OR l.product_code = ?3)
       ORDER BY l.id DESC LIMIT 500`, q, like, product);
     return page('Licences', `<h1>Licences</h1>
-      <form method="get" class="inline"><input name="q" value="${esc(q)}" placeholder="Search key, email, name, MAC, project" size="40">
+      <form method="get" class="inline"><input name="q" value="${esc(q)}" placeholder="Search key, email, name, project code, MAC" size="40">
       <input type="hidden" name="product" value="${esc(product)}"><button>Search</button></form>
       <table><tr><th>Key</th><th>Driver</th><th>Customer</th><th>Status</th><th>Controller / project</th><th>Last seen</th><th>Bought</th></tr>
       ${rows.map((l) => `<tr><td><a class="mono" href="/admin/licence/${l.id}">${esc(l.licence_key)}</a></td><td>${esc(l.pname)}</td>
         <td>${esc(l.customer_name || '')}<br><span class="muted">${esc(l.customer_email || '')}</span></td>
         <td><span class="tag ${esc(l.status)}">${esc(l.status)}</span>${l.source === 'manual' ? ' <span class="tag">manual</span>' : ''}</td>
-        <td>${l.controller_mac ? `<span class="mono">${esc(l.controller_mac)}</span><br><span class="muted">${esc(l.project_name || l.controller_host || '')}</span>` : '<span class="muted">Not activated</span>'}</td>
+        <td>${l.controller_mac ? `<span class="mono">${esc(l.pcode || l.controller_mac)}</span><br><span class="muted">${esc(l.project_name || l.controller_host || '')}</span>` : '<span class="muted">Not activated</span>'}</td>
         <td class="muted">${fmtDate(l.last_seen_at)}</td><td class="muted">${fmtDate(l.created_at)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No licences</td></tr>'}</table>`);
   }
 
-  const lm = path.match(/^\/admin\/licence\/(\d+)(?:\/(revoke|reinstate|unbind|notes|email))?$/);
+  const lm = path.match(/^\/admin\/licence\/(\d+)(?:\/(revoke|reinstate|unbind|notes|email|assign))?$/);
   if (lm) {
     const id = Number(lm[1]);
     const l = await one('SELECT l.*, p.name AS pname FROM licences l JOIN products p ON p.code=l.product_code WHERE l.id = ?', id);
     if (!l) return page('Not found', '<h1>Licence not found</h1>');
+    await ensureControllersTable(env);
+    const pcode = l.controller_mac ? (await one('SELECT project_code FROM controllers WHERE mac = ?', l.controller_mac))?.project_code : null;
     if (method === 'POST' && lm[2]) {
       const act = lm[2];
       if (act === 'revoke') await DB.prepare("UPDATE licences SET status='revoked' WHERE id=?").bind(id).run();
       if (act === 'reinstate') await DB.prepare("UPDATE licences SET status='active' WHERE id=?").bind(id).run();
       if (act === 'unbind') await DB.prepare('UPDATE licences SET controller_mac=NULL, controller_host=NULL, project_name=NULL, activated_at=NULL WHERE id=?').bind(id).run();
       if (act === 'notes') await DB.prepare('UPDATE licences SET notes=?, customer_name=?, customer_email=? WHERE id=?').bind(f('notes'), f('name') || null, f('email') || null, id).run();
+      if (act === 'assign') {
+        const pc = normaliseProjectCode(f('project_code'));
+        if (l.controller_mac) await DB.prepare('UPDATE licences SET controller_mac=NULL WHERE id=?').bind(id).run();
+        const r = await bindToProject(env, l.licence_key, pc);
+        if (!r.ok) return page('Not found', `<h1>Project code not found</h1><p>No controller has checked in with <span class="mono">${esc(f('project_code'))}</span>.</p><p><a href="/admin/licence/${id}">Back</a></p>`);
+      }
       if (act === 'email') await sendKeysEmail(env, { product: l.pname, email: l.customer_email, name: l.customer_name, keys: [l.licence_key] }).catch(() => {});
       await logEvent(env, 'admin_' + act, { key: l.licence_key });
       return redirect(`/admin/licence/${id}`);
@@ -153,6 +164,7 @@ export async function handleAdmin(request, env) {
         <span class="muted">Source</span><span>${esc(l.source)} ${l.stripe_session_id ? `<span class="mono muted">${esc(l.stripe_session_id)}</span>` : ''}</span>
         <span class="muted">Paid</span><span>${fmtGBP(l.amount_pence)}</span>
         <span class="muted">Controller MAC</span><span class="mono">${esc(l.controller_mac || 'Not activated')}</span>
+        <span class="muted">Project code</span><span class="mono">${esc(pcode || '—')}</span>
         <span class="muted">Controller / project</span><span>${esc(l.controller_host || '—')} / ${esc(l.project_name || '—')}</span>
         <span class="muted">Driver version</span><span>${esc(l.driver_version || '—')}</span>
         <span class="muted">Activated</span><span>${fmtDate(l.activated_at)}</span>
@@ -164,6 +176,8 @@ export async function handleAdmin(request, env) {
         ${l.controller_mac ? btn('unbind', 'Release from controller (allow move)', 'ghost', 'Release this key so it can be activated on a different controller?') : ''}
         ${l.customer_email ? btn('email', 'Re-send key email', 'ghost') : ''}
       </div>
+      <div class="box"><form class="inline" method="post" action="/admin/licence/${id}/assign">
+        <span class="muted">Move to project code</span> <input name="project_code" placeholder="XXXX-XXXX" size="12" required> <button class="ghost">Assign</button></form></div>
       <div class="box"><form method="post" action="/admin/licence/${id}/notes">
         <p><input name="name" value="${esc(l.customer_name || '')}" placeholder="Customer name" size="30"> <input name="email" value="${esc(l.customer_email || '')}" placeholder="Customer email" size="34"></p>
         <p><textarea name="notes" rows="3" style="width:100%" placeholder="Notes">${esc(l.notes || '')}</textarea></p><button>Save</button></form></div>

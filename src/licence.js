@@ -1,5 +1,5 @@
 // Licence check API used by the Control4 licensing driver (uk4drivers_licence.c4z)
-import { json, now, hmacHex, normaliseKey, normaliseMac, logEvent } from './lib.js';
+import { json, now, hmacHex, normaliseKey, normaliseMac, logEvent, newProjectCode, ensureControllersTable } from './lib.js';
 
 const DAY = 86400;
 const MAX_KEYS = 10;
@@ -26,13 +26,33 @@ export async function handleCheck(request, env) {
   const version = clip(body.version, 20);
   const t = now();
 
+  // The controller's project code (created the first time it checks in)
+  await ensureControllersTable(env);
+  let ctl = await env.DB.prepare('SELECT project_code FROM controllers WHERE mac = ?').bind(mac).first();
+  if (!ctl) {
+    for (let i = 0; i < 5 && !ctl; i++) {
+      const code = newProjectCode();
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO controllers (mac, project_code, controller_host, project_name, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(mac, code, host, project, t, t).run();
+      if (r.meta?.changes) ctl = { project_code: code };
+      else ctl = await env.DB.prepare('SELECT project_code FROM controllers WHERE mac = ?').bind(mac).first();
+    }
+  } else {
+    await env.DB.prepare('UPDATE controllers SET last_seen = ?, controller_host = COALESCE(?, controller_host), project_name = COALESCE(?, project_name) WHERE mac = ?')
+      .bind(t, host, project, mac).run();
+  }
+
   const productRows = (await env.DB.prepare('SELECT code, trial_days FROM products').all()).results;
   const known = new Map(productRows.map((p) => [p.code, p]));
 
-  const wanted = new Set(
+  // Licences bought with this controller's project code are already bound to it
+  const boundCodes = (await env.DB.prepare("SELECT DISTINCT product_code FROM licences WHERE controller_mac = ?").bind(mac).all()).results;
+  const wanted = new Set(boundCodes.map((r) => r.product_code).filter((c) => known.has(c)));
+  const asked = new Set(
     (Array.isArray(body.products) ? body.products : []).slice(0, MAX_PRODUCTS)
       .map((c) => String(c).toLowerCase()).filter((c) => known.has(c)),
   );
+  for (const c of asked) wanted.add(c);
 
   // 1. Process any keys the installer has entered (binds unused keys to this controller)
   const keyResults = {};
@@ -98,5 +118,5 @@ export async function handleCheck(request, env) {
   }
 
   const sig = await hmacHex(env.LICENCE_SIGNING_SECRET, signingString(mac, nonce, t, products));
-  return json({ ok: true, mac, nonce, ts: t, products, keys: keyResults, sig });
+  return json({ ok: true, mac, nonce, ts: t, products, keys: keyResults, sig, project_code: ctl?.project_code || null });
 }

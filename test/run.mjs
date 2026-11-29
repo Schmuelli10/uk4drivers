@@ -230,6 +230,53 @@ await test('add a new driver product (e.g. Ring)', async () => {
   assert.equal(env.DB.raw.prepare("SELECT price_pence FROM products WHERE code='ring'").get().price_pence, 7900);
 });
 
+console.log('Project codes');
+const MAC_C = '000FFF778899';
+let pcode;
+await test('controller gets a stable project code', async () => {
+  const a = await check({ mac: MAC_C, nonce: 'pcodetest1', project: 'Jones House', products: ['hive'] });
+  assert.match(a.project_code, /^[2-9A-Z]{4}-[2-9A-Z]{4}$/);
+  const b = await check({ mac: MAC_C, nonce: 'pcodetest2', products: ['hive'] });
+  assert.equal(b.project_code, a.project_code); pcode = a.project_code;
+  assert.equal(a.products.hive.state, 'trial');
+});
+await test('Buy form passes the project code to Stripe', async () => {
+  const fd = new FormData(); fd.set('product', 'hive'); fd.set('project_code', pcode.toLowerCase().replace('-', ' '));
+  await call('/api/checkout', { method: 'POST', body: fd });
+  const sent = new URLSearchParams(stripeCalls.at(-1).opts.body);
+  assert.equal(sent.get('custom_fields[0][key]'), 'project_code');
+  assert.equal(sent.get('custom_fields[0][text][default_value]'), pcode);
+});
+await test('paying with a project code licenses that controller with no key entered', async () => {
+  fakeSession = { id: 'cs_test_pcode00001', payment_status: 'paid', amount_total: 7900, metadata: { product_code: 'hive' },
+    customer_details: { email: 'jones@example.co.uk', name: 'Al Jones' }, line_items: { data: [{ quantity: 1 }] },
+    custom_fields: [{ key: 'project_code', text: { value: pcode.toLowerCase() } }] };
+  const d = await (await call('/api/order?session_id=cs_test_pcode00001')).json();
+  assert.equal(d.project.ok, true); assert.equal(d.project.code, pcode); assert.equal(d.project.name, 'Jones House');
+  const r = await check({ mac: MAC_C, nonce: 'pcodetest3', products: ['hive'] });
+  assert.equal(r.products.hive.state, 'licensed'); assert.ok(verifySig(r));
+  const again = await (await call('/api/order?session_id=cs_test_pcode00001')).json();
+  assert.equal(again.project.code, pcode);
+});
+await test('licence bought for a project shows even before the driver registers', async () => {
+  const r = await check({ mac: MAC_C, nonce: 'pcodetest4', products: [] });
+  assert.equal(r.products.hive.state, 'licensed');
+});
+await test('unknown project code: key issued but not linked', async () => {
+  fakeSession = { ...fakeSession, id: 'cs_test_pcode00002', custom_fields: [{ key: 'project_code', text: { value: 'ZZZZ-ZZZZ' } }] };
+  const d = await (await call('/api/order?session_id=cs_test_pcode00002')).json();
+  assert.equal(d.project.ok, false); assert.equal(d.keys.length, 1);
+  assert.equal(env.DB.raw.prepare('SELECT controller_mac FROM licences WHERE licence_key=?').get(d.keys[0]).controller_mac, null);
+});
+await test('admin can move a licence to a project code', async () => {
+  const id = env.DB.raw.prepare("SELECT id FROM licences WHERE stripe_session_id='cs_test_pcode00002'").get().id;
+  const fd = new FormData(); fd.set('project_code', pcode);
+  await admin(`/admin/licence/${id}/assign`, { method: 'POST', body: fd });
+  assert.equal(env.DB.raw.prepare('SELECT controller_mac FROM licences WHERE id=?').get(id).controller_mac, MAC_C);
+  const t = await (await admin('/admin/licences?q=' + pcode)).text();
+  assert.ok(t.includes(pcode));
+});
+
 console.log('Contact form');
 const contact = (fields) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.set(k, v); return call('/api/contact', { method: 'POST', body: fd }); };
 await test('valid message is saved and emailed to the owner (reply-to = sender)', async () => {
