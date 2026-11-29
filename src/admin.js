@@ -242,6 +242,8 @@ export async function handleAdmin(request, env) {
       const mac = f('mac'), code = f('product');
       if (f('action') === 'extend') await DB.prepare('UPDATE trials SET extra_days = extra_days + ? WHERE controller_mac=? AND product_code=?').bind(Math.max(1, Math.min(365, Number(f('days')) || 7)), mac, code).run();
       if (f('action') === 'reset') await DB.prepare('UPDATE trials SET started_at=?, extra_days=0 WHERE controller_mac=? AND product_code=?').bind(now(), mac, code).run();
+      if (f('action') === 'end') await DB.prepare('UPDATE trials SET started_at=?, extra_days=0 WHERE controller_mac=? AND product_code=?').bind(0, mac, code).run();
+      if (f('action') === 'delete') await DB.prepare('DELETE FROM trials WHERE controller_mac=? AND product_code=?').bind(mac, code).run();
       await logEvent(env, 'admin_trial_' + f('action'), { mac, code });
       return redirect('/admin/trials');
     }
@@ -255,7 +257,9 @@ export async function handleAdmin(request, env) {
         const st = r.bought ? '<span class="tag licensed">bought</span>' : left > 0 ? `<span class="tag trial">${left} days left</span>` : '<span class="tag expired">expired</span>';
         return `<tr><td class="mono">${esc(r.controller_mac)}</td><td>${esc(r.project_name || r.controller_host || '')}</td><td>${esc(r.pname)}</td><td class="muted">${fmtDate(r.started_at)}</td><td>${st}</td><td class="muted">${fmtDate(r.last_seen_at)}</td>
         <td>${r.bought ? '' : `<form class="inline" method="post"><input type="hidden" name="mac" value="${esc(r.controller_mac)}"><input type="hidden" name="product" value="${esc(r.product_code)}"><input type="hidden" name="action" value="extend"><input name="days" value="7" size="3"> <button class="ghost">Extend</button></form>
-        <form class="inline" method="post"><input type="hidden" name="mac" value="${esc(r.controller_mac)}"><input type="hidden" name="product" value="${esc(r.product_code)}"><input type="hidden" name="action" value="reset"><button class="ghost">Restart 14 days</button></form>`}</td></tr>`;
+        <form class="inline" method="post"><input type="hidden" name="mac" value="${esc(r.controller_mac)}"><input type="hidden" name="product" value="${esc(r.product_code)}"><input type="hidden" name="action" value="reset"><button class="ghost">Restart 14 days</button></form>
+        ${left > 0 ? `<form class="inline" method="post" onsubmit="return confirm('End this trial now? The driver will stop working on that controller at its next check.')"><input type="hidden" name="mac" value="${esc(r.controller_mac)}"><input type="hidden" name="product" value="${esc(r.product_code)}"><input type="hidden" name="action" value="end"><button class="bad">End trial now</button></form>` : ''}`}
+        <form class="inline" method="post" onsubmit="return confirm('Delete this trial record? If the driver is still installed on that controller, a new 14-day trial will start at its next check. Use End trial now to stop it instead.')"><input type="hidden" name="mac" value="${esc(r.controller_mac)}"><input type="hidden" name="product" value="${esc(r.product_code)}"><input type="hidden" name="action" value="delete"><button class="ghost">Delete</button></form></td></tr>`;
       }).join('') || '<tr><td colspan="7" class="muted">No trials yet</td></tr>'}</table>`);
   }
 

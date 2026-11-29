@@ -220,6 +220,17 @@ await test('extend trial', async () => {
   await admin('/admin/trials', { method: 'POST', body: fd });
   assert.equal((await check({ mac: MAC_A, nonce: 'abcdefgh13', products: ['pyronix'] })).products.pyronix.state, 'trial');
 });
+await test('end a trial now, and delete a trial record', async () => {
+  const post = (action) => { const fd = new FormData(); fd.set('mac', '000FFF445566'); fd.set('product', 'hive'); fd.set('action', action); return admin('/admin/trials', { method: 'POST', body: fd }); };
+  // controller B has a hive trial from earlier tests (or a licence) – use pyronix on a fresh controller instead
+  await check({ mac: '000FFF990011', nonce: 'trialtest1', products: ['pyronix'] });
+  const post2 = (action) => { const fd = new FormData(); fd.set('mac', '000FFF990011'); fd.set('product', 'pyronix'); fd.set('action', action); return admin('/admin/trials', { method: 'POST', body: fd }); };
+  assert.ok((await (await admin('/admin/trials')).text()).includes('End trial now'));
+  await post2('end');
+  assert.equal((await check({ mac: '000FFF990011', nonce: 'trialtest2', products: ['pyronix'] })).products.pyronix.state, 'expired');
+  await post2('delete');
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM trials WHERE controller_mac='000FFF990011'").get().n, 0);
+});
 await test('cross-site POST blocked', async () => {
   const res = await admin('/admin/licence/1/revoke', { method: 'POST', headers: { origin: 'https://evil.example' } });
   assert.equal(res.status, 403);
