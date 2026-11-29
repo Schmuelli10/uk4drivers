@@ -50,7 +50,7 @@ const env = {
   LICENCE_SIGNING_SECRET: 'sign-secret-123',
   ADMIN_PASSWORD: 'correct horse',
   ADMIN_SESSION_SECRET: 'sess-secret',
-  RESEND_API_KEY: 're_x', EMAIL_FROM: 'uk4drivers <licences@uk4drivers.co.uk>',
+  RESEND_API_KEY: 're_x', EMAIL_FROM: 'uk4drivers <licences@uk4drivers.co.uk>', CONTACT_TO: 'owner@example.com',
 };
 
 const BASE = 'https://uk4drivers.co.uk';
@@ -228,6 +228,35 @@ await test('add a new driver product (e.g. Ring)', async () => {
   const fd = new FormData(); fd.set('code', 'Ring'); fd.set('name', 'Ring Doorbell'); fd.set('price', '79'); fd.set('trial_days', '14'); fd.set('active', '1');
   await admin('/admin/products', { method: 'POST', body: fd });
   assert.equal(env.DB.raw.prepare("SELECT price_pence FROM products WHERE code='ring'").get().price_pence, 7900);
+});
+
+console.log('Contact form');
+const contact = (fields) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.set(k, v); return call('/api/contact', { method: 'POST', body: fd }); };
+await test('valid message is saved and emailed to the owner (reply-to = sender)', async () => {
+  const before = stripeCalls.length;
+  const r = await (await contact({ name: 'Jo', email: 'jo@example.co.uk', topic: 'Licence help', licence_key: 'UK4-ABCDE-ABCDE-ABCDE-ABCDE', message: 'My controller died, please move my licence.' })).json();
+  assert.equal(r.ok, true);
+  const mail = stripeCalls.slice(before).find((c) => c.url.includes('resend.com'));
+  const body = JSON.parse(mail.opts.body);
+  assert.deepEqual(body.to, ['owner@example.com']); assert.equal(body.reply_to, 'jo@example.co.uk');
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) n FROM messages').get().n, 1);
+});
+await test('bad input refused; honeypot silently dropped', async () => {
+  assert.equal((await contact({ name: '', email: 'x', message: 'hi' })).status, 400);
+  assert.equal((await (await contact({ name: 'Bot', email: 'b@b.com', message: 'spam spam', website: 'http://spam' })).json()).ok, true);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) n FROM messages').get().n, 1);
+});
+await test('rate limited after 5 an hour', async () => {
+  for (let i = 0; i < 4; i++) await contact({ name: 'A', email: 'a@a.com', message: 'hello there ' + i });
+  assert.equal((await contact({ name: 'A', email: 'a@a.com', message: 'one too many' })).status, 429);
+});
+await test('admin Messages page lists it and can mark done', async () => {
+  const t = await (await admin('/admin/messages')).text();
+  assert.ok(t.includes('My controller died') && t.includes('UK4-ABCDE-ABCDE-ABCDE-ABCDE'));
+  const fd = new FormData(); fd.set('id', '1'); fd.set('action', 'done');
+  await admin('/admin/messages', { method: 'POST', body: fd });
+  assert.equal(env.DB.raw.prepare('SELECT handled FROM messages WHERE id=1').get().handled, 1);
+  assert.equal((await admin('/admin')).status, 200);
 });
 
 console.log('Site');

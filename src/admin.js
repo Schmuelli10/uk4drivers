@@ -1,6 +1,7 @@
 // Admin portal: /admin  (password protected)
 import { html, now, hmacHex, sha256Hex, safeEqual, esc, fmtDate, fmtGBP, newLicenceKey, logEvent } from './lib.js';
 import { sendKeysEmail } from './stripe.js';
+import { ensureMessagesTable } from './contact.js';
 
 const COOKIE = 'uk4_admin';
 const SESSION_HOURS = 12;
@@ -38,7 +39,7 @@ button.bad{background:var(--bad);color:#fff}button.ghost{background:transparent;
 form.inline{display:inline-flex;gap:6px;align-items:center;margin:0 6px 6px 0}.tag{padding:1px 7px;border-radius:10px;font-size:12px;background:#263445}
 .tag.active,.tag.licensed{background:#1d4a44;color:#7ee2d5}.tag.revoked,.tag.expired{background:#4a1f1d;color:#f3a29d}.tag.trial{background:#4a3a1d;color:#f0cf8a}
 .muted{color:var(--muted)}.grid2{display:grid;grid-template-columns:180px 1fr;gap:6px 14px}.box{background:var(--panel);border:1px solid var(--line);padding:16px;border-radius:6px;margin-bottom:14px}
-</style></head><body>${nav ? `<header><b>uk4drivers admin</b><a href="/admin">Dashboard</a><a href="/admin/licences">Licences</a><a href="/admin/customers">Customers</a><a href="/admin/trials">Trials</a><a href="/admin/issue">Issue licence</a><a href="/admin/products">Drivers &amp; prices</a><a href="/admin/logout" style="margin-left:auto">Log out</a></header>` : ''}
+</style></head><body>${nav ? `<header><b>uk4drivers admin</b><a href="/admin">Dashboard</a><a href="/admin/licences">Licences</a><a href="/admin/customers">Customers</a><a href="/admin/messages">Messages</a><a href="/admin/trials">Trials</a><a href="/admin/issue">Issue licence</a><a href="/admin/products">Drivers &amp; prices</a><a href="/admin/logout" style="margin-left:auto">Log out</a></header>` : ''}
 <main>${body}</main></body></html>`);
 }
 
@@ -85,6 +86,8 @@ export async function handleAdmin(request, env) {
       (SELECT COUNT(*) FROM licences WHERE status='active' AND controller_mac IS NULL) AS unused,
       (SELECT COUNT(DISTINCT customer_email) FROM licences WHERE customer_email IS NOT NULL) AS customers,
       (SELECT COUNT(*) FROM trials) AS trials`);
+    await ensureMessagesTable(env);
+    const unread = (await one('SELECT COUNT(*) AS n FROM messages WHERE handled = 0')).n;
     const byProduct = await all(`SELECT p.name, p.code,
       (SELECT COUNT(*) FROM licences l WHERE l.product_code=p.code AND l.source='stripe') AS sold,
       (SELECT COALESCE(SUM(amount_pence),0) FROM licences l WHERE l.product_code=p.code) AS revenue,
@@ -98,6 +101,7 @@ export async function handleAdmin(request, env) {
         <div class="card"><div class="n">${s.activated}</div><div class="l">Activated</div></div>
         <div class="card"><div class="n">${s.unused}</div><div class="l">Bought, not yet used</div></div>
         <div class="card"><div class="n">${s.trials}</div><div class="l">Trials started</div></div>
+        <div class="card"><div class="n"><a href="/admin/messages" style="color:inherit">${unread}</a></div><div class="l">Messages to answer</div></div>
       </div>
       <h2>By driver</h2><table><tr><th>Driver</th><th>Sold</th><th>Revenue</th><th>Trials</th></tr>
       ${byProduct.map((p) => `<tr><td><a href="/admin/licences?product=${esc(p.code)}">${esc(p.name)}</a></td><td>${p.sold}</td><td>${fmtGBP(p.revenue)}</td><td>${p.trials}</td></tr>`).join('')}</table>
@@ -174,6 +178,26 @@ export async function handleAdmin(request, env) {
       FROM licences WHERE customer_email IS NOT NULL GROUP BY customer_email ORDER BY last DESC LIMIT 1000`);
     return page('Customers', `<h1>Customers</h1><table><tr><th>Customer</th><th>Drivers</th><th>Licences</th><th>Activated</th><th>Spent</th><th>Last purchase</th></tr>
       ${rows.map((c) => `<tr><td>${esc(c.name || '')}<br><a href="/admin/licences?q=${encodeURIComponent(c.email)}">${esc(c.email)}</a></td><td>${esc(c.products)}</td><td>${c.n}</td><td>${c.used}</td><td>${fmtGBP(c.spent)}</td><td class="muted">${fmtDate(c.last)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No customers yet</td></tr>'}</table>`);
+  }
+
+  // ---------- Messages from the contact form ----------
+  if (path === '/admin/messages') {
+    await ensureMessagesTable(env);
+    if (method === 'POST') {
+      const id = Number(f('id'));
+      if (f('action') === 'done') await DB.prepare('UPDATE messages SET handled = 1 WHERE id = ?').bind(id).run();
+      if (f('action') === 'undo') await DB.prepare('UPDATE messages SET handled = 0 WHERE id = ?').bind(id).run();
+      return redirect('/admin/messages');
+    }
+    const rows = await all('SELECT * FROM messages ORDER BY handled, id DESC LIMIT 300');
+    return page('Messages', `<h1>Messages</h1>
+      ${rows.map((m) => `<div class="box" style="${m.handled ? 'opacity:.55' : ''}">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>${esc(m.name)}</b> &lt;<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>&gt; · <span class="tag">${esc(m.topic)}</span>
+        ${m.licence_key ? ` · <a class="mono" href="/admin/licences?q=${encodeURIComponent(m.licence_key)}">${esc(m.licence_key)}</a>` : ''}</div>
+        <span class="muted">${fmtDate(m.created_at)}${m.emailed ? ' · emailed' : ''}</span></div>
+        <p style="white-space:pre-wrap;margin:10px 0">${esc(m.message)}</p>
+        <form class="inline" method="post"><input type="hidden" name="id" value="${m.id}"><input type="hidden" name="action" value="${m.handled ? 'undo' : 'done'}"><button class="ghost">${m.handled ? 'Mark as not done' : 'Mark as done'}</button></form>
+        <a class="muted" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Re: ' + m.topic)}">Reply by email</a></div>`).join('') || '<p class="muted">No messages yet.</p>'}`);
   }
 
   // ---------- Trials ----------

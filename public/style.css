@@ -75,3 +75,10 @@ footer{border-top:1px solid var(--line);padding:40px 0;color:var(--muted);font-s
 footer .wrap{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between}
 footer a{color:var(--muted);margin-right:18px}
 footer .small{flex-basis:100%;font-size:13px;margin-top:6px}
+
+/* forms */
+label{display:grid;gap:6px;font-size:15px;font-weight:600}
+input,select,textarea{font:inherit;font-weight:400;color:var(--text);background:#0b1218;border:1px solid var(--line);border-radius:8px;padding:11px 13px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+button:disabled{opacity:.6;cursor:default}

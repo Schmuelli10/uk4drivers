@@ -19,7 +19,8 @@ database_id = "212c1207-00b8-41a5-b22b-3c97f19144e5"
 SITE_URL = "https://uk4drivers.co.uk"
 CANONICAL_HOST = "uk4drivers.co.uk"
 EMAIL_FROM = "uk4drivers <licences@uk4drivers.co.uk>"
-EMAIL_REPLY_TO = "sammiharris100@outlook.com"
+EMAIL_REPLY_TO = "support@uk4drivers.co.uk"
+CONTACT_TO = "sammiharris100@outlook.com"   # contact-form messages are sent here (never shown on the site)
 STRIPE_REQUIRE_TERMS = "false"
 
 # Secrets — set these in Cloudflare (Worker → Settings → Variables and Secrets), NEVER in this file:
