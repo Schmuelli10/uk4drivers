@@ -94,7 +94,12 @@ export async function handleAdmin(request, env) {
       (SELECT COALESCE(SUM(amount_pence),0) FROM licences l WHERE l.product_code=p.code) AS revenue,
       (SELECT COUNT(*) FROM trials t WHERE t.product_code=p.code) AS trials FROM products p ORDER BY p.name`);
     const ev = await all('SELECT * FROM events ORDER BY id DESC LIMIT 25');
+    const testCount = (await one("SELECT COUNT(*) AS n FROM licences WHERE stripe_session_id LIKE 'cs_test_%'")).n;
+    const testOrders = (await one("SELECT COUNT(*) AS n, COALESCE(SUM(amount_pence),0) AS p FROM orders WHERE stripe_session_id LIKE 'cs_test_%'"));
     return page('Dashboard', `<h1>Dashboard</h1>
+      ${url.searchParams.get('cleaned') ? `<div class="box">✓ Removed ${esc(url.searchParams.get('cleaned'))} test licence(s).</div>` : ''}
+      ${testCount || testOrders.n ? `<div class="box" style="border-color:var(--warn)"><b>Test data:</b> ${testCount} licence(s) from ${testOrders.n} sandbox purchase(s) (${fmtGBP(testOrders.p)}) are included in these totals.
+        <form class="inline" method="post" action="/admin/cleanup-test" onsubmit="return confirm('Delete all sandbox (test) purchases and their licences? Real sales are not affected.')" style="margin-left:10px"><button class="bad">Delete test purchases</button></form></div>` : ''}
       <div class="cards">
         <div class="card"><div class="n">${fmtGBP(s.revenue)}</div><div class="l">Total sales</div></div>
         <div class="card"><div class="n">${s.sold}</div><div class="l">Licences sold</div></div>
@@ -108,6 +113,17 @@ export async function handleAdmin(request, env) {
       ${byProduct.map((p) => `<tr><td><a href="/admin/licences?product=${esc(p.code)}">${esc(p.name)}</a></td><td>${p.sold}</td><td>${fmtGBP(p.revenue)}</td><td>${p.trials}</td></tr>`).join('')}</table>
       <h2>Recent activity</h2><table><tr><th>When</th><th>What</th><th>Detail</th></tr>
       ${ev.map((e) => `<tr><td class="muted">${fmtDate(e.at)}</td><td>${esc(e.kind)}</td><td class="mono muted">${esc(e.detail)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nothing yet</td></tr>'}</table>`);
+  }
+
+  // ---------- Remove sandbox (test-mode) purchases ----------
+  if (path === '/admin/cleanup-test' && method === 'POST') {
+    const n = (await one("SELECT COUNT(*) AS n FROM licences WHERE stripe_session_id LIKE 'cs_test_%'")).n;
+    await DB.batch([
+      DB.prepare("DELETE FROM licences WHERE stripe_session_id LIKE 'cs_test_%'"),
+      DB.prepare("DELETE FROM orders WHERE stripe_session_id LIKE 'cs_test_%'"),
+    ]);
+    await logEvent(env, 'admin_cleanup_test', { licences: n });
+    return redirect('/admin?cleaned=' + n);
   }
 
   // ---------- Licences ----------
@@ -127,12 +143,12 @@ export async function handleAdmin(request, env) {
       <table><tr><th>Key</th><th>Driver</th><th>Customer</th><th>Status</th><th>Controller / project</th><th>Last seen</th><th>Bought</th></tr>
       ${rows.map((l) => `<tr><td><a class="mono" href="/admin/licence/${l.id}">${esc(l.licence_key)}</a></td><td>${esc(l.pname)}</td>
         <td>${esc(l.customer_name || '')}<br><span class="muted">${esc(l.customer_email || '')}</span></td>
-        <td><span class="tag ${esc(l.status)}">${esc(l.status)}</span>${l.source === 'manual' ? ' <span class="tag">manual</span>' : ''}</td>
+        <td><span class="tag ${esc(l.status)}">${esc(l.status)}</span>${l.source === 'manual' ? ' <span class="tag">manual</span>' : ''}${String(l.stripe_session_id || '').startsWith('cs_test_') ? ' <span class="tag">test</span>' : ''}</td>
         <td>${l.controller_mac ? `<span class="mono">${esc(l.pcode || l.controller_mac)}</span><br><span class="muted">${esc(l.project_name || l.controller_host || '')}</span>` : '<span class="muted">Not activated</span>'}</td>
         <td class="muted">${fmtDate(l.last_seen_at)}</td><td class="muted">${fmtDate(l.created_at)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No licences</td></tr>'}</table>`);
   }
 
-  const lm = path.match(/^\/admin\/licence\/(\d+)(?:\/(revoke|reinstate|unbind|notes|email|assign))?$/);
+  const lm = path.match(/^\/admin\/licence\/(\d+)(?:\/(revoke|reinstate|unbind|notes|email|assign|delete))?$/);
   if (lm) {
     const id = Number(lm[1]);
     const l = await one('SELECT l.*, p.name AS pname FROM licences l JOIN products p ON p.code=l.product_code WHERE l.id = ?', id);
@@ -141,6 +157,11 @@ export async function handleAdmin(request, env) {
     const pcode = l.controller_mac ? (await one('SELECT project_code FROM controllers WHERE mac = ?', l.controller_mac))?.project_code : null;
     if (method === 'POST' && lm[2]) {
       const act = lm[2];
+      if (act === 'delete') {
+        await DB.prepare('DELETE FROM licences WHERE id=?').bind(id).run();
+        await logEvent(env, 'admin_delete', { key: l.licence_key });
+        return redirect('/admin/licences');
+      }
       if (act === 'revoke') await DB.prepare("UPDATE licences SET status='revoked' WHERE id=?").bind(id).run();
       if (act === 'reinstate') await DB.prepare("UPDATE licences SET status='active' WHERE id=?").bind(id).run();
       if (act === 'unbind') await DB.prepare('UPDATE licences SET controller_mac=NULL, controller_host=NULL, project_name=NULL, activated_at=NULL WHERE id=?').bind(id).run();
@@ -175,6 +196,7 @@ export async function handleAdmin(request, env) {
         ${l.status === 'active' ? btn('revoke', 'Revoke licence', 'bad', 'Revoke this licence? The driver will stop working on the controller.') : btn('reinstate', 'Reinstate licence')}
         ${l.controller_mac ? btn('unbind', 'Release from controller (allow move)', 'ghost', 'Release this key so it can be activated on a different controller?') : ''}
         ${l.customer_email ? btn('email', 'Re-send key email', 'ghost') : ''}
+        ${btn('delete', 'Delete licence', 'bad', 'Permanently delete this licence? Use Revoke instead for real customers.')}
       </div>
       <div class="box"><form class="inline" method="post" action="/admin/licence/${id}/assign">
         <span class="muted">Move to project code</span> <input name="project_code" placeholder="XXXX-XXXX" size="12" required> <button class="ghost">Assign</button></form></div>
@@ -253,14 +275,18 @@ export async function handleAdmin(request, env) {
       }
       await DB.batch(stmts);
       await logEvent(env, 'admin_issue', { code, qty, email: f('email') });
+      let bound = null;
+      if (f('project_code')) bound = await bindToProject(env, keys[0], normaliseProjectCode(f('project_code')));
       if (form.get('send') && f('email')) await sendKeysEmail(env, { product: products.find((p) => p.code === code).name, email: f('email'), name: f('name'), keys }).catch(() => {});
-      return page('Issued', `<h1>Licence${qty > 1 ? 's' : ''} issued</h1><div class="box">${keys.map((k) => `<div class="mono" style="font-size:17px">${k}</div>`).join('')}</div><p><a href="/admin/issue">Issue more</a> · <a href="/admin/licences">All licences</a></p>`);
+      return page('Issued', `<h1>Licence${qty > 1 ? 's' : ''} issued</h1>
+        ${bound ? (bound.ok ? `<div class="box">✓ The first licence is linked to project ${esc(bound.code)}${bound.name ? ' (' + esc(bound.name) + ')' : ''} and will activate by itself.</div>` : `<div class="box" style="border-color:var(--bad)">Project code not found, so the licence isn't linked. Use Activate or "Move to project code".</div>`) : ''}<div class="box">${keys.map((k) => `<div class="mono" style="font-size:17px">${k}</div>`).join('')}</div><p><a href="/admin/issue">Issue more</a> · <a href="/admin/licences">All licences</a></p>`);
     }
     return page('Issue licence', `<h1>Issue a licence</h1><p class="muted">For beta testers, free copies, or sales paid another way.</p>
       <form method="post" class="box grid2">
         <span>Driver</span><select name="product">${products.map((p) => `<option value="${esc(p.code)}">${esc(p.name)}</option>`).join('')}</select>
         <span>Customer name</span><input name="name">
         <span>Customer email</span><input name="email" type="email">
+        <span>Project code</span><input name="project_code" placeholder="Optional: XXXX-XXXX, links it straight away">
         <span>How many</span><input name="qty" type="number" value="1" min="1" max="50">
         <span>Amount paid (£)</span><input name="amount" value="0">
         <span>Notes</span><input name="notes" placeholder="e.g. beta tester">

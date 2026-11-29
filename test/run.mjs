@@ -294,6 +294,30 @@ await test('Activate page refuses bad keys, wrong codes and keys used elsewhere'
   assert.match((await (await activate(keys[0], pcode)).json()).error, /another controller/);
 });
 
+await test('admin: delete sandbox test purchases only', async () => {
+  // a live purchase that must survive
+  fakeSession = { id: 'cs_live_realsale001', payment_status: 'paid', amount_total: 7900, metadata: { product_code: 'hive' },
+    customer_details: { email: 'real@example.co.uk', name: 'Real' }, line_items: { data: [{ quantity: 1 }] } };
+  await call('/api/order?session_id=cs_live_realsale001');
+  const dash = await (await admin('/admin')).text();
+  assert.match(dash, /Delete test purchases/);
+  const res = await admin('/admin/cleanup-test', { method: 'POST' });
+  assert.equal(res.status, 303);
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM licences WHERE stripe_session_id LIKE 'cs_test_%'").get().n, 0);
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM orders WHERE stripe_session_id LIKE 'cs_test_%'").get().n, 0);
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM licences WHERE stripe_session_id = 'cs_live_realsale001'").get().n, 1);
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM licences WHERE source='manual'").get().n > 0, true);
+  assert.doesNotMatch(await (await admin('/admin')).text(), /Delete test purchases/);
+});
+await test('admin: issue a free licence straight to a project code; delete a licence', async () => {
+  const fd = new FormData(); fd.set('product', 'pyronix'); fd.set('qty', '1'); fd.set('name', 'Me'); fd.set('project_code', pcode);
+  const t = await (await admin('/admin/issue', { method: 'POST', body: fd })).text();
+  assert.match(t, /linked to project/);
+  const id = env.DB.raw.prepare("SELECT id FROM licences WHERE customer_name='Me'").get().id;
+  await admin(`/admin/licence/${id}/delete`, { method: 'POST' });
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) n FROM licences WHERE id=?').get(id).n, 0);
+});
+
 console.log('Contact form');
 const contact = (fields) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.set(k, v); return call('/api/contact', { method: 'POST', body: fd }); };
 await test('valid message is saved and emailed to the owner (reply-to = sender)', async () => {
