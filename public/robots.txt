@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin
+Disallow: /api/
+Disallow: /success.html
+
+Sitemap: https://uk4drivers.co.uk/sitemap.xml

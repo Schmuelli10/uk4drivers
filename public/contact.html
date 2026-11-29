@@ -5,19 +5,33 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Contact – uk4drivers</title>
 <meta name="description" content="Contact uk4drivers for support, licence transfers and driver requests.">
+<link rel="canonical" href="https://uk4drivers.co.uk/contact.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="uk4drivers">
+<meta property="og:title" content="Contact – uk4drivers">
+<meta property="og:description" content="Contact uk4drivers for support, licence transfers and driver requests.">
+<meta property="og:url" content="https://uk4drivers.co.uk/contact.html">
+<meta property="og:image" content="https://uk4drivers.co.uk/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#edefee">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/BarlowSemiCondensed-Bold.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/style.css">
+
 </head>
 <body>
-<header class="top"><div class="wrap"><a class="logo" href="/">uk<span>4</span>drivers</a><nav><a href="/#drivers">Drivers</a><a href="/how-it-works.html">How it works</a><a href="/contact.html" class=on>Contact</a></nav></div></header>
-<div class="hero" style="padding-bottom:30px"><div class="wrap"><span class="eyebrow">Contact</span><h1>Get in touch</h1>
-<p class="lead">Support, licence transfers, driver requests or anything else: send us a message and we'll reply by email.</p></div></div>
-<section style="padding-top:10px"><div class="wrap split">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><a class="logo" href="/" aria-label="uk4drivers home">uk<b>4</b>drivers</a><nav aria-label="Main"><a href="/#drivers">Drivers</a><a href="/how-it-works.html">How it works</a><a href="/contact.html" aria-current=page>Contact</a></nav></div></header>
+<main id="main">
+<section class="hero page-hero"><div class="wrap"><h1>Get in touch</h1>
+<p class="lead">Support, licence transfers, driver requests or anything else: send us a message and we'll reply by email.</p></div></section>
+<section class="tight"><div class="wrap split">
 <form id="cf" class="card" method="post" action="/api/contact" style="display:grid;gap:14px">
   <label>Your name<input name="name" required maxlength="100" autocomplete="name"></label>
   <label>Your email<input name="email" type="email" required maxlength="200" autocomplete="email"></label>
   <label>What's it about?<select name="topic"><option>General question</option><option>Licence help</option><option>Driver support</option><option>Driver request</option><option>Other</option></select></label>
-  <label>Licence key <span class="muted" style="font-weight:400">(if it's about a licence)</span><input name="licence_key" maxlength="40" placeholder="UK4-XXXXX-XXXXX-XXXXX-XXXXX"></label>
+  <label><span>Licence key <span class="muted" style="font-weight:400">(if it's about a licence)</span></span><input name="licence_key" maxlength="40" placeholder="UK4-XXXXX-XXXXX-XXXXX-XXXXX"></label>
   <label>Message<textarea name="message" required rows="7" maxlength="5000"></textarea></label>
   <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
   <div><button class="btn" type="submit">Send message</button></div>
@@ -25,7 +39,7 @@
 </form>
 <aside>
 <div class="card" style="margin-bottom:20px"><h3>Who we are</h3><p>uk4drivers is run by Sammi, a Control4 integrator based in the UK, building drivers for the products UK clients actually use.</p></div>
-<div class="card"><h3>Licence help</h3><p>Moving a licence to a new controller? Include your licence key and the <b>Controller ID</b> shown in the Licence Manager driver.</p></div>
+<div class="card"><h3>Licence help</h3><p>Moving a licence to a new controller? Include your licence key and the <b>Project Code</b> shown in the Licence Manager driver.</p></div>
 </aside>
 </div></section>
 <script>
@@ -41,10 +55,11 @@ document.getElementById('cf').addEventListener('submit', async function (e) {
   } catch (err) { msg.textContent = 'Something went wrong. Please try again.'; b.disabled = false; }
 });
 </script>
+</main>
 <footer><div class="wrap">
-<div><a class="logo" href="/" style="font-size:17px">uk<span>4</span>drivers</a><br>Control4 drivers for UK systems</div>
-<div><a href="/#drivers">Drivers</a><a href="/how-it-works.html">How it works</a><a href="/activate.html">Activate a licence</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
-<div class="small">Prices shown are final – VAT is not charged as we are not VAT registered. Control4 is a trademark of Snap One, LLC. Hive and Pyronix are trademarks of their respective owners. uk4drivers is independent and not affiliated with or endorsed by any of them.</div>
+<div class="f-brand"><a class="logo" href="/">uk<b>4</b>drivers</a><p>Control4 drivers for the systems in UK homes.</p></div>
+<nav class="f-links" aria-label="Footer"><a href="/#drivers">Drivers</a><a href="/how-it-works.html">How it works</a><a href="/activate.html">Activate a licence</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></nav>
+<p class="f-small">Prices are final: we're not VAT registered, so no VAT is added. Control4 is a trademark of Snap One, LLC. Hive and Pyronix are trademarks of their respective owners. uk4drivers is independent and isn't affiliated with or endorsed by any of them.</p>
 </div></footer>
 </body>
 </html>

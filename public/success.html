@@ -5,16 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Thank you – uk4drivers</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
 <style>
-  body{margin:0;background:#0f1720;color:#e6edf3;font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
-  .box{max-width:560px;margin:24px;padding:32px;background:#17212c;border:1px solid #263445;border-radius:8px}
-  h1{margin-top:0;font-size:24px}.key{font:600 19px ui-monospace,Consolas,monospace;background:#0c131a;border:1px solid #263445;padding:10px 14px;border-radius:6px;margin:8px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}
-  button{background:#3fb6a8;color:#06201d;border:0;border-radius:4px;padding:5px 12px;font-weight:600;cursor:pointer}
-  .muted{color:#8b9bab}a{color:#3fb6a8}ol{padding-left:20px}
+  .thanks{max-width:640px;margin:56px auto;padding:36px;background:var(--paper);border:1px solid var(--line);border-top:6px solid var(--live);border-radius:6px}
+  .thanks h1{font-size:44px;margin-bottom:18px}.thanks h2{font-size:26px;margin:28px 0 10px}
+  .key{font:600 19px ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1.5px solid #b9c1bd;padding:10px 14px;border-radius:6px;margin:8px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .key button{font:600 15px var(--body);background:var(--live);color:#fff;border:0;border-radius:5px;padding:7px 12px;cursor:pointer}
+  .thanks .muted{color:var(--muted)} ol{padding-left:22px}
 </style>
 </head>
 <body>
-<div class="box" id="box"><h1>Getting your licence…</h1><p class="muted">This only takes a moment.</p></div>
+<header class="top"><div class="wrap"><a class="logo" href="/">uk<b>4</b>drivers</a></div></header>
+<main class="wrap"><div class="thanks" id="box"><h1>Getting your licence…</h1><p class="muted">This only takes a moment.</p></div>
 <script>
 (async function () {
   const box = document.getElementById('box');
@@ -33,7 +36,7 @@
           ${d.project && d.project.ok
             ? `<h2 style="font-size:18px">✓ Linked to project ${esc(d.project.code)}${d.project.name ? ' (' + esc(d.project.name) + ')' : ''}</h2>
                <p>Nothing else to do: the driver activates itself within 5 minutes. To do it straight away, run <b>Check Licences Now</b> on the Licence Manager.</p>`
-            : `${d.project_code ? `<p style="color:#f0cf8a">We couldn't find a controller with project code <b>${esc(d.project_code)}</b>, so the key hasn't been linked yet. Use the <a href="/activate.html">Activate page</a> once you have the right code.</p>` : ''}
+            : `${d.project_code ? `<p style="color:var(--live)">We couldn't find a controller with project code <b>${esc(d.project_code)}</b>, so the key hasn't been linked yet. Use the <a href="/activate.html">Activate page</a> once you have the right code.</p>` : ''}
                <h2 style="font-size:18px">Activating</h2>
                <ol><li>Add the <b>uk4drivers Licence Manager</b> to the project in Composer Pro (one per project) from the <a href="/drivers/${esc(d.product_code)}.html">driver page</a>.</li>
                <li>Copy its <b>Project Code</b>, then enter it with your key on the <a href="/activate.html">Activate page</a>. The driver licenses itself within a few minutes.</li></ol>`}`;
@@ -46,5 +49,6 @@
   box.innerHTML = '<h1>Payment received</h1><p>Your licence key is on its way to your email. If it hasn\'t arrived in 10 minutes, please <a href="/contact.html">contact us</a> with your payment receipt.</p>';
 })();
 </script>
+</main>
 </body>
 </html>
