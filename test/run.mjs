@@ -277,6 +277,23 @@ await test('admin can move a licence to a project code', async () => {
   assert.ok(t.includes(pcode));
 });
 
+const activate = (k, c) => { const fd = new FormData(); fd.set('licence_key', k); fd.set('project_code', c); return call('/api/activate', { method: 'POST', body: fd }); };
+await test('Activate page: key bought without a code links to a project', async () => {
+  fakeSession = { id: 'cs_test_nocode0001', payment_status: 'paid', amount_total: 7900, metadata: { product_code: 'pyronix' },
+    customer_details: { email: 'x@example.co.uk', name: 'X' }, line_items: { data: [{ quantity: 1 }] } };
+  const d = await (await call('/api/order?session_id=cs_test_nocode0001')).json();
+  assert.equal(d.project, null);
+  const r = await (await activate(d.keys[0].toLowerCase(), pcode.replace('-', ''))).json();
+  assert.equal(r.ok, true);
+  assert.equal((await check({ mac: MAC_C, nonce: 'pcodetest5', products: ['pyronix'] })).products.pyronix.state, 'licensed');
+  assert.equal((await (await activate(d.keys[0], pcode)).json()).already, true);
+});
+await test('Activate page refuses bad keys, wrong codes and keys used elsewhere', async () => {
+  assert.equal((await activate('nonsense', pcode)).status, 400);
+  assert.equal((await activate('UK4-AAAAA-AAAAA-AAAAA-AAAAA', pcode)).status, 400);
+  assert.match((await (await activate(keys[0], pcode)).json()).error, /another controller/);
+});
+
 console.log('Contact form');
 const contact = (fields) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.set(k, v); return call('/api/contact', { method: 'POST', body: fd }); };
 await test('valid message is saved and emailed to the owner (reply-to = sender)', async () => {

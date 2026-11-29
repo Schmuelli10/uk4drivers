@@ -1,7 +1,7 @@
 // uk4drivers – one Cloudflare Worker serving the shop website, licence API and admin portal
 import { json } from './lib.js';
 import { handleCheck } from './licence.js';
-import { handleCheckout, handleWebhook, handleOrder } from './stripe.js';
+import { handleCheckout, handleWebhook, handleOrder, handleActivate } from './stripe.js';
 import { handleAdmin } from './admin.js';
 import { handleContact } from './contact.js';
 
@@ -34,6 +34,7 @@ export default {
       if (p === '/api/checkout' && m === 'POST') return await handleCheckout(request, env);
       if (p === '/api/stripe/webhook' && m === 'POST') return await handleWebhook(request, env);
       if (p === '/api/order' && m === 'GET') return await handleOrder(request, env);
+      if (p === '/api/activate' && m === 'POST') return await handleActivate(request, env);
       if (p === '/api/contact' && m === 'POST') return await handleContact(request, env);
       if (p === '/api/health') return json({ ok: true });
       if (p.startsWith('/api/')) return json({ ok: false, error: 'not_found' }, 404);

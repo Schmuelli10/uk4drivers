@@ -33,10 +33,10 @@
           ${d.project && d.project.ok
             ? `<h2 style="font-size:18px">✓ Linked to project ${esc(d.project.code)}${d.project.name ? ' (' + esc(d.project.name) + ')' : ''}</h2>
                <p>Nothing else to do: the driver activates itself within 5 minutes. To do it straight away, run <b>Check Licences Now</b> on the Licence Manager.</p>`
-            : `${d.project_code ? `<p style="color:#f0cf8a">We couldn't find a controller with project code <b>${esc(d.project_code)}</b>, so the key hasn't been linked yet. Paste it into the Licence Manager instead.</p>` : ''}
+            : `${d.project_code ? `<p style="color:#f0cf8a">We couldn't find a controller with project code <b>${esc(d.project_code)}</b>, so the key hasn't been linked yet. Use the <a href="/activate.html">Activate page</a> once you have the right code.</p>` : ''}
                <h2 style="font-size:18px">Activating</h2>
                <ol><li>Add the <b>uk4drivers Licence Manager</b> to the project in Composer Pro (one per project) from the <a href="/drivers/${esc(d.product_code)}.html">driver page</a>.</li>
-               <li>Paste the key into <b>Licence Key 1</b> (or the next empty one). It activates within a few seconds.</li></ol>`}`;
+               <li>Copy its <b>Project Code</b>, then enter it with your key on the <a href="/activate.html">Activate page</a>. The driver licenses itself within a few minutes.</li></ol>`}`;
         return;
       }
       if (d.status === 'unpaid') { box.innerHTML = '<h1>Payment not completed</h1><p>Your payment hasn\'t gone through yet. If money has left your account, please <a href="/contact.html">contact us</a>.</p>'; return; }

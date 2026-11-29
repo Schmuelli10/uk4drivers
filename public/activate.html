@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Activate a licence – uk4drivers</title>
+<meta name="description" content="Link a uk4drivers licence key to your Control4 project.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="logo" href="/">uk<span>4</span>drivers</a><nav><a href="/#drivers">Drivers</a><a href="/how-it-works.html">How it works</a><a href="/contact.html">Contact</a></nav></div></header>
+<div class="hero" style="padding-bottom:30px"><div class="wrap"><span class="eyebrow">Licences</span><h1>Activate a licence</h1>
+<p class="lead">Bought a licence without a project code? Enter the key and your project's code here, and the driver licenses itself.</p></div></div>
+<section style="padding-top:10px"><div class="wrap split">
+<form id="af" class="card" style="display:grid;gap:14px">
+  <label>Licence key<input name="licence_key" required maxlength="40" placeholder="UK4-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off"></label>
+  <label>Project code<input name="project_code" required maxlength="12" placeholder="XXXX-XXXX" autocomplete="off"></label>
+  <div><button class="btn" type="submit">Activate</button></div>
+  <p id="af-msg" class="note" role="status" style="margin:0"></p>
+</form>
+<aside class="card"><h3>Where's the project code?</h3><p>Add the free <b>uk4drivers Licence Manager</b> driver to the project in Composer Pro. Its <b>Project Code</b> property shows a code like <code>K7MQ-4XPD</code>.</p>
+<p>After activating, the driver licenses itself within 5 minutes, or straight away if you run <b>Check Licences Now</b> on the Licence Manager.</p></aside>
+</div></section>
+<script>
+document.getElementById('af').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var f = e.target, msg = document.getElementById('af-msg'), b = f.querySelector('button');
+  b.disabled = true; msg.style.color = ''; msg.textContent = 'Activating…';
+  try {
+    var r = await fetch('/api/activate', { method: 'POST', body: new FormData(f) });
+    var d = await r.json();
+    if (d.ok) { f.innerHTML = '<h3>✓ Activated</h3><p class="muted">' + (d.product || 'The driver') + ' is now linked to that project. It licenses itself within 5 minutes, or run Check Licences Now on the Licence Manager.</p>'; }
+    else { msg.style.color = '#f3a29d'; msg.textContent = d.error || 'Something went wrong. Please try again.'; b.disabled = false; }
+  } catch (err) { msg.textContent = 'Something went wrong. Please try again.'; b.disabled = false; }
+});
+</script>
+<footer><div class="wrap">
+<div><a class="logo" href="/" style="font-size:17px">uk<span>4</span>drivers</a><br>Control4 drivers for UK systems</div>
+<div><a href="/#drivers">Drivers</a><a href="/how-it-works.html">How it works</a><a href="/activate.html">Activate a licence</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
+<div class="small">Prices shown are final – VAT is not charged as we are not VAT registered. Control4 is a trademark of Snap One, LLC. Hive and Pyronix are trademarks of their respective owners. uk4drivers is independent and not affiliated with or endorsed by any of them.</div>
+</div></footer>
+</body>
+</html>

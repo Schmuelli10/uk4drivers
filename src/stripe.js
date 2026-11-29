@@ -1,5 +1,5 @@
 // Stripe Checkout, webhook and order fulfilment (no Stripe library needed)
-import { json, now, hmacHex, safeEqual, newLicenceKey, logEvent, esc, normaliseProjectCode, ensureControllersTable } from './lib.js';
+import { json, now, hmacHex, safeEqual, newLicenceKey, logEvent, esc, normaliseProjectCode, ensureControllersTable, normaliseKey } from './lib.js';
 
 const STRIPE = 'https://api.stripe.com/v1';
 
@@ -171,7 +171,7 @@ export async function sendKeysEmail(env, order) {
     <ul>${list}</ul>
     ${order.project?.ok ? `<p><b>Already linked to project ${esc(order.project.code)}${order.project.name ? ' (' + esc(order.project.name) + ')' : ''}.</b>
     It activates by itself within a few minutes, or straight away if you run <i>Check Licences Now</i> on the Licence Manager. Keep the key for your records.</p>` :
-    `<p><b>To activate:</b> paste the key into a <i>Licence Key</i> property on the <i>uk4drivers Licence Manager</i> driver (one per project). Each key works on one controller.</p>`}
+    `<p><b>To activate:</b> add the <i>uk4drivers Licence Manager</i> driver to the project, copy its <i>Project Code</i>, and enter it with this key at <a href="${esc(env.SITE_URL)}/activate.html">${esc(env.SITE_URL)}/activate.html</a>. Each licence works on one controller.</p>`}
     <p>Downloads and install guides: <a href="${esc(env.SITE_URL)}">${esc(env.SITE_URL)}</a></p>
     <p>uk4drivers</p>`;
   const res = await fetch('https://api.resend.com/emails', {
@@ -183,4 +183,32 @@ export async function sendKeysEmail(env, order) {
     }),
   });
   if (!res.ok) throw new Error('Resend ' + res.status);
+}
+
+// POST /api/activate  (form: licence_key, project_code) – redeem a key bought without a project code
+export async function handleActivate(request, env) {
+  const form = await request.formData().catch(() => null);
+  const key = normaliseKey(form?.get('licence_key'));
+  const pc = normaliseProjectCode(form?.get('project_code'));
+  const ip = (request.headers.get('cf-connecting-ip') || '').slice(0, 45);
+  const fails = await env.DB.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'activate_fail' AND detail = ? AND at > ?").bind(ip, now() - 3600).first();
+  if ((fails?.n || 0) >= 10) return json({ ok: false, error: 'Too many attempts. Please try again later.' }, 429);
+  const fail = async (error) => {
+    await env.DB.prepare('INSERT INTO events (at, kind, detail) VALUES (?, ?, ?)').bind(now(), 'activate_fail', ip).run();
+    return json({ ok: false, error }, 400);
+  };
+  if (!key) return fail("That licence key doesn't look right. It should look like UK4-XXXXX-XXXXX-XXXXX-XXXXX.");
+  if (!pc) return fail("That project code doesn't look right. It should look like XXXX-XXXX.");
+  const lic = await env.DB.prepare('SELECT l.*, p.name AS pname FROM licences l JOIN products p ON p.code = l.product_code WHERE licence_key = ?').bind(key).first();
+  if (!lic) return fail("We couldn't find that licence key.");
+  if (lic.status !== 'active') return fail('That licence has been revoked. Please contact us.');
+  if (lic.controller_mac) {
+    await ensureControllersTable(env);
+    const c = await env.DB.prepare('SELECT project_code FROM controllers WHERE mac = ?').bind(lic.controller_mac).first();
+    if (c && c.project_code === pc) return json({ ok: true, product: lic.pname, already: true });
+    return fail('That licence is already in use on another controller. Contact us if you need to move it.');
+  }
+  const r = await bindToProject(env, key, pc);
+  if (!r.ok) return fail("We couldn't find a controller with that project code. Check the Licence Manager is installed and online, then try again.");
+  return json({ ok: true, product: lic.pname, project: r.name || null });
 }
