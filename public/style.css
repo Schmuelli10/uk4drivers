@@ -170,8 +170,8 @@ footer .wrap{display:grid;grid-template-columns:1fr auto;gap:18px 40px}
 .ipad{display:block;background:#0e1114;border-radius:24px;padding:12px;box-shadow:0 0 0 1px #2a2f33 inset,0 28px 50px -30px rgba(20,25,30,.6)}
 .ipad img{display:block;width:100%;height:auto;border-radius:12px}
 .shots{position:relative;margin:0;padding-top:4px}
-.shots .back{position:absolute;right:0;top:0;width:74%;transform:rotate(2deg);opacity:.96}
-.shots .front{position:relative;width:80%;margin-top:22%}
+.shots .back{position:absolute;right:0;top:0;width:66%;transform:rotate(2deg);opacity:.95}
+.shots .front{position:relative;width:90%;margin-top:18%}
 .shots figcaption{font-size:14px;color:var(--muted);margin-top:16px}
 @media(max-width:900px){.shots .back{width:70%}.shots .front{width:86%}}
 .gallery{display:grid;gap:26px}
