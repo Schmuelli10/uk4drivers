@@ -84,7 +84,7 @@ export async function fulfil(env, sessionId) {
   await env.DB.batch(stmts);
   await logEvent(env, 'order', { sessionId, code, qty, email, amount: s.amount_total });
 
-  const order = { status: 'ready', product: product.name, product_code: code, email, name, keys };
+  const order = { status: 'ready', product: product.name, product_code: code, email, name, keys, emailed: !!(env.RESEND_API_KEY && env.EMAIL_FROM) };
   await sendKeysEmail(env, order).catch((e) => logEvent(env, 'email_failed', String(e)));
   return order;
 }
@@ -94,7 +94,7 @@ async function loadOrder(env, sessionId) {
   if (!o) return { status: 'pending' };
   const rows = (await env.DB.prepare('SELECT licence_key FROM licences WHERE stripe_session_id = ? ORDER BY id').bind(sessionId).all()).results;
   if (!rows.length) return { status: 'pending' };
-  return { status: 'ready', product: o.pname, product_code: o.product_code, email: o.customer_email, name: o.customer_name, keys: rows.map((r) => r.licence_key) };
+  return { status: 'ready', product: o.pname, product_code: o.product_code, email: o.customer_email, name: o.customer_name, keys: rows.map((r) => r.licence_key), emailed: !!(env.RESEND_API_KEY && env.EMAIL_FROM) };
 }
 
 // GET /api/order?session_id=cs_...  (used by success.html)

@@ -29,7 +29,7 @@
         box.innerHTML = `<h1>Thank you${d.name ? ', ' + esc(d.name.split(' ')[0]) : ''}!</h1>
           <p>Your <b>${esc(d.product)}</b> licence key${d.keys.length > 1 ? 's' : ''}:</p>
           ${d.keys.map((k) => `<div class="key"><span>${esc(k)}</span><button onclick="navigator.clipboard.writeText('${esc(k)}');this.textContent='Copied'">Copy</button></div>`).join('')}
-          <p class="muted">${d.email ? 'A copy has been emailed to ' + esc(d.email) + '. ' : ''}Keep this safe. Each key activates one Control4 controller.</p>
+          <p class="muted">${d.emailed && d.email ? 'A copy has been emailed to ' + esc(d.email) + '. ' : 'Please copy or screenshot this key now. '}Keep this safe. Each key activates one Control4 controller.</p>
           <h2 style="font-size:18px">Activating</h2>
           <ol><li>Download the driver and the <b>uk4drivers Licence Manager</b> from the <a href="/drivers/${esc(d.product_code)}.html">driver page</a>.</li>
           <li>Add the Licence Manager to the project in Composer Pro (one per project).</li>
