@@ -165,3 +165,21 @@ footer .wrap{display:grid;grid-template-columns:1fr auto;gap:18px 40px}
 .f-links a{color:var(--ink)}
 .f-small{grid-column:1/-1;font-size:14px;color:var(--muted);margin:8px 0 0;max-width:80ch}
 @media(max-width:700px){footer .wrap{grid-template-columns:1fr}}
+
+/* real iPad screenshots */
+.ipad{display:block;background:#0e1114;border-radius:24px;padding:12px;box-shadow:0 0 0 1px #2a2f33 inset,0 28px 50px -30px rgba(20,25,30,.6)}
+.ipad img{display:block;width:100%;height:auto;border-radius:12px}
+.shots{position:relative;margin:0;padding-top:4px}
+.shots .back{position:absolute;right:0;top:0;width:74%;transform:rotate(2deg);opacity:.96}
+.shots .front{position:relative;width:80%;margin-top:22%}
+.shots figcaption{font-size:14px;color:var(--muted);margin-top:16px}
+@media(max-width:900px){.shots .back{width:70%}.shots .front{width:86%}}
+.gallery{display:grid;gap:26px}
+.gallery.g3{grid-template-columns:1.5fr 1fr;grid-template-rows:auto auto}
+.gallery.g3 .g-item:first-child{grid-row:1/3}
+.gallery.g2{grid-template-columns:1fr 1fr}
+.g-item{margin:0}
+.g-item figcaption{font-size:15px;color:var(--muted);margin-top:10px}
+.g-item a.ipad:hover{box-shadow:0 0 0 2px var(--neutral),0 28px 50px -30px rgba(20,25,30,.6)}
+@media(max-width:760px){.gallery.g3,.gallery.g2{grid-template-columns:1fr}.gallery.g3 .g-item:first-child{grid-row:auto}}
+section.no-top{padding-top:8px}
