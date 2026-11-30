@@ -183,3 +183,21 @@ footer .wrap{display:grid;grid-template-columns:1fr auto;gap:18px 40px}
 .g-item a.ipad:hover{box-shadow:0 0 0 2px var(--neutral),0 28px 50px -30px rgba(20,25,30,.6)}
 @media(max-width:760px){.gallery.g3,.gallery.g2{grid-template-columns:1fr}.gallery.g3 .g-item:first-child{grid-row:auto}}
 section.no-top{padding-top:8px}
+
+/* earth wire (green/yellow) for Ajax */
+.product.wire-earth{border-left-color:transparent;background:repeating-linear-gradient(180deg,var(--earth-g) 0 16px,var(--earth-y) 16px 32px) left top/8px 100% no-repeat border-box,var(--paper)}
+.page-hero.wire-earth{background:repeating-linear-gradient(90deg,var(--earth-g) 0 28px,var(--earth-y) 28px 56px) left top/100% 6px no-repeat}
+.buybox.wire-earth{border-top-color:transparent;background:repeating-linear-gradient(90deg,var(--earth-g) 0 16px,var(--earth-y) 16px 32px) left top/100% 6px no-repeat border-box,var(--paper)}
+.page-hero.hero-grid,.page-hero .hero-grid{align-items:center}
+.page-hero .panel{margin-bottom:26px}
+/* camera tile in the touchscreen illustration */
+.t-cam{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:
+ radial-gradient(circle at 50% 50%,#3c2e24 0 2px,transparent 3px) 59% 46%/10px 10px no-repeat,
+ linear-gradient(#5e4836,#5e4836) 50% 18%/18% 54% no-repeat,
+ linear-gradient(#2c363d,#2c363d) 50% 15%/22% 60% no-repeat,
+ radial-gradient(circle,#ffd48a 0 3px,rgba(255,196,110,.35) 4px,rgba(255,196,110,0) 34px) 70% 26%/70px 70px no-repeat,
+ linear-gradient(180deg,#1c242a 0 72%,#2a333a 72% 100%)}
+.t-cam::before{content:"";position:absolute;left:41%;width:18%;top:72%;height:6%;background:#3a444b;border-radius:2px}
+.t-cam::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 30%,transparent 70%,rgba(0,0,0,.45))}
+.t-live{position:absolute;z-index:1;top:10px;left:10px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;background:#b3261e;color:#fff;padding:3px 8px;border-radius:4px}
+.t-camname{position:absolute;z-index:1;left:12px;bottom:10px;font-weight:600;font-size:15px;color:#e9eef1}

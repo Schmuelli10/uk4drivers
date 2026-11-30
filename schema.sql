@@ -64,4 +64,5 @@ CREATE TABLE IF NOT EXISTS events (
 
 INSERT OR IGNORE INTO products (code, name, price_pence, active, trial_days, created_at) VALUES
   ('hive',    'Hive Heating & Hot Water', 7900, 1, 14, strftime('%s','now')),
-  ('pyronix', 'Pyronix Alarm',            7900, 1, 14, strftime('%s','now'));
+  ('pyronix', 'Pyronix Alarm',            7900, 1, 14, strftime('%s','now')),
+  ('ajax_video', 'Ajax Camera & DoorBell', 7900, 1, 14, strftime('%s','now'));
