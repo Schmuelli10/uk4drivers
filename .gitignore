@@ -5,3 +5,4 @@ SETUP.md
 c4/
 dist/
 *.zip
+!public/downloads/*.zip
