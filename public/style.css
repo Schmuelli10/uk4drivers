@@ -207,3 +207,34 @@ section.no-top{padding-top:8px}
 .dealer-band .btn:hover{background:var(--plate);border-color:var(--plate);color:var(--ink)}
 @media(max-width:600px){.top nav{gap:12px}.top nav a{font-size:14px}}
 @media(max-width:420px){.top .wrap{gap:12px}.top nav{gap:10px}.top nav a[href="/how-it-works.html"]{display:none}}
+
+/* drivers catalogue: search, filters, card grid */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.drv-tools{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:center;margin:0 0 18px}
+.drv-tools[hidden]{display:none}
+.drv-search{flex:1 1 320px;max-width:520px;position:relative}
+.drv-search input{padding-left:44px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2358636a' stroke-width='2'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='m13 13 5 5'/%3E%3C/svg%3E") no-repeat 14px center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 15px/1 var(--body);color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:999px;padding:9px 15px;cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip:focus-visible,.drv-link:focus-visible{outline:3px solid var(--neutral);outline-offset:2px}
+.drv-count{min-height:1.4em;margin:0 0 10px;font-size:15px;color:var(--muted)}
+.drv-grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:20px}
+.drv{position:relative;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-top:5px solid var(--live);border-radius:8px;padding:22px 24px 20px;transition:border-color .15s,box-shadow .15s}
+.drv[hidden]{display:none}
+.drv:hover{border-color:#b9c1bd;box-shadow:0 6px 18px rgba(29,35,39,.08)}
+.drv.wire-neutral{border-top-color:var(--neutral)}.drv.wire-ink{border-top-color:var(--screen)}.drv.wire-red{border-top-color:var(--red)}.drv.wire-slate{border-top-color:var(--slate)}
+.drv-meta{display:flex;gap:10px;margin:0 0 10px;font-size:13px;font-weight:600;color:var(--muted)}
+.drv-meta span+span::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:#9aa5ab;margin:0 10px 3px 0;vertical-align:middle}
+.drv h3{font-size:24px;margin:0 0 8px}
+.drv h3 a{color:var(--ink);text-decoration:none}
+.drv h3 a::after{content:"";position:absolute;inset:0}
+.drv-sum{color:var(--muted);font-size:16px;margin:0 0 18px}
+.drv-foot{margin:auto 0 0;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.drv-price{font-family:var(--display);font-weight:700;font-size:22px}
+.drv-price span{display:block;font-family:var(--body);font-weight:500;font-size:13px;color:var(--muted);margin-top:2px}
+.drv-link{position:relative;font-weight:600;font-size:15px;color:var(--live);text-decoration:none;white-space:nowrap}
+.drv:hover .drv-link{text-decoration:underline}
+.drv-none{padding:28px;background:var(--paper);border:1px dashed #b9c1bd;border-radius:8px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.drv{transition:none}}
