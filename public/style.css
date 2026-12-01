@@ -191,3 +191,19 @@ footer .wrap{display:grid;grid-template-columns:1fr auto;gap:18px 40px}
 .g-item a.ipad:hover{box-shadow:0 0 0 2px var(--neutral),0 28px 50px -30px rgba(20,25,30,.6)}
 @media(max-width:760px){.gallery.g3,.gallery.g2{grid-template-columns:1fr}.gallery.g3 .g-item:first-child{grid-row:auto}}
 section.no-top{padding-top:8px}
+
+/* dealer subscription */
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,380px));gap:24px}
+@media(max-width:720px){.plans{grid-template-columns:1fr}}
+.plan-card{display:flex;flex-direction:column;border-top:6px solid var(--live)}
+.plan-card h3{font-size:24px}
+.plan-card .note{margin:6px 0 20px}
+.plan-card ul.check{margin-bottom:24px}
+.plan-card .btn{margin-top:auto;align-self:flex-start}
+.dealer-band{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-top:40px;padding:26px 30px;background:var(--ink);color:#fff;border-radius:8px}
+.dealer-band h3{color:#fff;font-size:24px;margin:0 0 4px}
+.dealer-band p{color:#c9d0cd;margin:0}
+.dealer-band .btn{background:#fff;color:var(--ink);border-color:#fff}
+.dealer-band .btn:hover{background:var(--plate);border-color:var(--plate);color:var(--ink)}
+@media(max-width:600px){.top nav{gap:12px}.top nav a{font-size:14px}}
+@media(max-width:420px){.top .wrap{gap:12px}.top nav{gap:10px}.top nav a[href="/how-it-works.html"]{display:none}}

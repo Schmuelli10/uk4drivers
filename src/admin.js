@@ -3,6 +3,7 @@ import { html, now, hmacHex, sha256Hex, safeEqual, esc, fmtDate, fmtGBP, newLice
 import { sendKeysEmail, bindToProject } from './stripe.js';
 import { normaliseProjectCode, ensureControllersTable } from './lib.js';
 import { ensureMessagesTable } from './contact.js';
+import { ensureDealerTables, dealerActive, planPrice } from './dealer.js';
 
 const COOKIE = 'uk4_admin';
 const SESSION_HOURS = 12;
@@ -40,7 +41,7 @@ button.bad{background:var(--bad);color:#fff}button.ghost{background:transparent;
 form.inline{display:inline-flex;gap:6px;align-items:center;margin:0 6px 6px 0}.tag{padding:1px 7px;border-radius:10px;font-size:12px;background:#263445}
 .tag.active,.tag.licensed{background:#1d4a44;color:#7ee2d5}.tag.revoked,.tag.expired{background:#4a1f1d;color:#f3a29d}.tag.trial{background:#4a3a1d;color:#f0cf8a}
 .muted{color:var(--muted)}.grid2{display:grid;grid-template-columns:180px 1fr;gap:6px 14px}.box{background:var(--panel);border:1px solid var(--line);padding:16px;border-radius:6px;margin-bottom:14px}
-</style></head><body>${nav ? `<header><b>uk4drivers admin</b><a href="/admin">Dashboard</a><a href="/admin/licences">Licences</a><a href="/admin/customers">Customers</a><a href="/admin/messages">Messages</a><a href="/admin/trials">Trials</a><a href="/admin/issue">Issue licence</a><a href="/admin/products">Drivers &amp; prices</a><a href="/admin/logout" style="margin-left:auto">Log out</a></header>` : ''}
+</style></head><body>${nav ? `<header><b>uk4drivers admin</b><a href="/admin">Dashboard</a><a href="/admin/licences">Licences</a><a href="/admin/customers">Customers</a><a href="/admin/dealers">Dealers</a><a href="/admin/messages">Messages</a><a href="/admin/trials">Trials</a><a href="/admin/issue">Issue licence</a><a href="/admin/products">Drivers &amp; prices</a><a href="/admin/logout" style="margin-left:auto">Log out</a></header>` : ''}
 <main>${body}</main></body></html>`);
 }
 
@@ -89,6 +90,10 @@ export async function handleAdmin(request, env) {
       (SELECT COUNT(*) FROM trials) AS trials`);
     await ensureMessagesTable(env);
     const unread = (await one('SELECT COUNT(*) AS n FROM messages WHERE handled = 0')).n;
+    await ensureDealerTables(env);
+    const dealersAll = await all('SELECT * FROM dealers');
+    const dealersActive = dealersAll.filter((d) => dealerActive(d) && ['active', 'trialing', 'past_due'].includes(d.sub_status));
+    const mrr = dealersActive.reduce((a, d) => a + (d.plan === 'annual' ? planPrice(env, 'annual') / 12 : planPrice(env, 'monthly')), 0);
     const byProduct = await all(`SELECT p.name, p.code,
       (SELECT COUNT(*) FROM licences l WHERE l.product_code=p.code AND l.source='stripe') AS sold,
       (SELECT COALESCE(SUM(amount_pence),0) FROM licences l WHERE l.product_code=p.code) AS revenue,
@@ -108,6 +113,8 @@ export async function handleAdmin(request, env) {
         <div class="card"><div class="n">${s.unused}</div><div class="l">Bought, not yet used</div></div>
         <div class="card"><div class="n">${s.trials}</div><div class="l">Trials started</div></div>
         <div class="card"><div class="n"><a href="/admin/messages" style="color:inherit">${unread}</a></div><div class="l">Messages to answer</div></div>
+        <div class="card"><div class="n"><a href="/admin/dealers" style="color:inherit">${dealersActive.length}</a></div><div class="l">Paying dealers (${dealersAll.length} accounts)</div></div>
+        <div class="card"><div class="n">${fmtGBP(Math.round(mrr))}</div><div class="l">Dealer income a month</div></div>
       </div>
       <h2>By driver</h2><table><tr><th>Driver</th><th>Sold</th><th>Revenue</th><th>Trials</th></tr>
       ${byProduct.map((p) => `<tr><td><a href="/admin/licences?product=${esc(p.code)}">${esc(p.name)}</a></td><td>${p.sold}</td><td>${fmtGBP(p.revenue)}</td><td>${p.trials}</td></tr>`).join('')}</table>
@@ -214,6 +221,73 @@ export async function handleAdmin(request, env) {
       FROM licences WHERE customer_email IS NOT NULL GROUP BY customer_email ORDER BY last DESC LIMIT 1000`);
     return page('Customers', `<h1>Customers</h1><table><tr><th>Customer</th><th>Drivers</th><th>Licences</th><th>Activated</th><th>Spent</th><th>Last purchase</th></tr>
       ${rows.map((c) => `<tr><td>${esc(c.name || '')}<br><a href="/admin/licences?q=${encodeURIComponent(c.email)}">${esc(c.email)}</a></td><td>${esc(c.products)}</td><td>${c.n}</td><td>${c.used}</td><td>${fmtGBP(c.spent)}</td><td class="muted">${fmtDate(c.last)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No customers yet</td></tr>'}</table>`);
+  }
+
+  // ---------- Dealers ----------
+  if (path === '/admin/dealers') {
+    await ensureDealerTables(env);
+    const rows = await all(`SELECT d.*, (SELECT COUNT(*) FROM dealer_projects p WHERE p.dealer_id = d.id AND p.removed_at IS NULL) AS projects
+      FROM dealers d ORDER BY d.created_at DESC LIMIT 1000`);
+    const st = (d) => d.blocked ? '<span class="tag revoked">blocked</span>'
+      : dealerActive(d) ? `<span class="tag licensed">${d.comp_until > now() && !['active', 'trialing', 'past_due'].includes(d.sub_status) ? 'free access' : esc(d.sub_status)}</span>`
+      : `<span class="tag ${d.paid_through ? 'expired' : ''}">${d.paid_through ? 'ended' : 'not subscribed'}</span>`;
+    return page('Dealers', `<h1>Dealers</h1><p class="muted">Monthly ${fmtGBP(planPrice(env, 'monthly'))}, annual ${fmtGBP(planPrice(env, 'annual'))}. Projects added while subscribed stay licensed after cancelling (for drivers released before then).</p>
+      <table><tr><th>Dealer</th><th>Plan</th><th>Status</th><th>Paid until</th><th>Projects</th><th>Signed up</th><th>Last sign-in</th></tr>
+      ${rows.map((d) => `<tr><td><a href="/admin/dealer/${d.id}">${esc(d.company || '(no company)')}</a><br><span class="muted">${esc(d.name || '')} · ${esc(d.email)}</span></td>
+        <td>${esc(d.plan || '—')}</td><td>${st(d)}${d.cancel_at_period_end ? ' <span class="tag">cancelling</span>' : ''}</td><td class="muted">${fmtDate(Math.max(d.paid_through || 0, d.comp_until || 0) || null)}</td>
+        <td>${d.projects}</td><td class="muted">${fmtDate(d.created_at)}</td><td class="muted">${fmtDate(d.last_login_at)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No dealers yet</td></tr>'}</table>`);
+  }
+  const dm = path.match(/^\/admin\/dealer\/(\d+)(?:\/(comp|block|unblock|notes|unproject|delete))?$/);
+  if (dm) {
+    await ensureDealerTables(env);
+    await ensureControllersTable(env);
+    const id = Number(dm[1]);
+    const d = await one('SELECT * FROM dealers WHERE id = ?', id);
+    if (!d) return page('Not found', '<h1>Dealer not found</h1>');
+    if (method === 'POST' && dm[2]) {
+      const act = dm[2];
+      if (act === 'comp') {
+        const months = Math.max(0, Math.min(36, Number(f('months')) || 0));
+        await DB.prepare('UPDATE dealers SET comp_until = ? WHERE id = ?').bind(months ? Math.max(now(), d.comp_until || 0) + months * 30 * 86400 : 0, id).run();
+      }
+      if (act === 'block') await DB.prepare('UPDATE dealers SET blocked = 1 WHERE id = ?').bind(id).run();
+      if (act === 'unblock') await DB.prepare('UPDATE dealers SET blocked = 0 WHERE id = ?').bind(id).run();
+      if (act === 'notes') await DB.prepare('UPDATE dealers SET notes = ? WHERE id = ?').bind(f('notes') || null, id).run();
+      if (act === 'unproject') await DB.prepare('UPDATE dealer_projects SET removed_at = ? WHERE id = ? AND dealer_id = ?').bind(now(), Number(f('project')), id).run();
+      if (act === 'delete') {
+        await DB.batch([DB.prepare('DELETE FROM dealer_sessions WHERE dealer_id = ?').bind(id), DB.prepare('UPDATE dealer_projects SET removed_at = ? WHERE dealer_id = ? AND removed_at IS NULL').bind(now(), id), DB.prepare('DELETE FROM dealers WHERE id = ?').bind(id)]);
+        await logEvent(env, 'admin_dealer_delete', { id, email: d.email });
+        return redirect('/admin/dealers');
+      }
+      await logEvent(env, 'admin_dealer_' + act, { id });
+      return redirect('/admin/dealer/' + id);
+    }
+    const projects = await all(`SELECT p.*, c.project_name, c.controller_host, c.last_seen, c.mac FROM dealer_projects p LEFT JOIN controllers c ON c.project_code = p.project_code
+      WHERE p.dealer_id = ? ORDER BY p.removed_at IS NOT NULL, p.added_at DESC`, id);
+    const btn = (act, label, cls = '', confirmMsg = '', extra = '') => `<form class="inline" method="post" action="/admin/dealer/${id}/${act}" ${confirmMsg ? `onsubmit="return confirm('${confirmMsg}')"` : ''}>${extra}<button class="${cls}">${label}</button></form>`;
+    return page(d.company || d.email, `<h1>${esc(d.company || d.email)}</h1>
+      <div class="box grid2">
+        <span class="muted">Contact</span><span>${esc(d.name || '—')} · <a href="mailto:${esc(d.email)}">${esc(d.email)}</a>${d.phone ? ' · ' + esc(d.phone) : ''}</span>
+        <span class="muted">Status</span><span>${d.blocked ? '<span class="tag revoked">blocked</span>' : dealerActive(d) ? '<span class="tag licensed">active</span>' : '<span class="tag expired">not active</span>'} Stripe: ${esc(d.sub_status)}${d.cancel_at_period_end ? ' (cancelling)' : ''}</span>
+        <span class="muted">Plan</span><span>${esc(d.plan || '—')}</span>
+        <span class="muted">Paid until</span><span>${fmtDate(d.paid_through || null)}</span>
+        <span class="muted">Free access until</span><span>${fmtDate(d.comp_until || null)}</span>
+        <span class="muted">Stripe</span><span class="mono">${esc(d.stripe_customer_id || '—')} ${esc(d.stripe_subscription_id || '')}</span>
+        <span class="muted">Signed up / last sign-in</span><span>${fmtDate(d.created_at)} / ${fmtDate(d.last_login_at)}</span>
+      </div>
+      <div class="box">
+        ${btn('comp', 'Give free access', 'ghost', '', '<input name="months" value="1" size="3"> months ')}
+        ${d.comp_until > now() ? btn('comp', 'End free access', 'ghost', 'End the free access now?', '<input type="hidden" name="months" value="0">') : ''}
+        ${d.blocked ? btn('unblock', 'Unblock') : btn('block', 'Block dealer', 'bad', 'Block this dealer? They cannot sign in and their projects stop being licensed by the subscription.')}
+        ${btn('delete', 'Delete account', 'bad', 'Delete this dealer account? Their projects stop being licensed by the subscription. Cancel any Stripe subscription first.')}
+      </div>
+      <h2>Projects</h2><table><tr><th>Customer</th><th>Project code</th><th>Controller</th><th>Added</th><th></th></tr>
+      ${projects.map((p) => `<tr style="${p.removed_at ? 'opacity:.5' : ''}"><td>${esc(p.customer_name || '')}<br><span class="muted">${esc([p.customer_email, p.customer_phone, p.site_address].filter(Boolean).join(' · '))}</span></td>
+        <td class="mono">${esc(p.project_code)}</td><td>${esc(p.project_name || p.controller_host || '—')}<br><span class="muted mono">${esc(p.mac || '')}</span> <span class="muted">seen ${fmtDate(p.last_seen)}</span></td>
+        <td class="muted">${fmtDate(p.added_at)}${p.removed_at ? '<br>removed ' + fmtDate(p.removed_at) : ''}</td>
+        <td>${p.removed_at ? '' : btn('unproject', 'Remove', 'ghost', 'Remove this project from the dealer?', `<input type="hidden" name="project" value="${p.id}">`)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No projects</td></tr>'}</table>
+      <div class="box" style="margin-top:14px"><form method="post" action="/admin/dealer/${id}/notes"><p><textarea name="notes" rows="3" style="width:100%" placeholder="Notes">${esc(d.notes || '')}</textarea></p><button>Save notes</button></form></div>
+      <p><a href="/admin/dealers">← All dealers</a></p>`);
   }
 
   // ---------- Messages from the contact form ----------

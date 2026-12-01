@@ -1,4 +1,5 @@
 // Licence check API used by the Control4 licensing driver (uk4drivers_licence.c4z)
+import { dealerCover } from './dealer.js';
 import { json, now, hmacHex, normaliseKey, normaliseMac, logEvent, newProjectCode, ensureControllersTable } from './lib.js';
 
 const DAY = 86400;
@@ -42,7 +43,7 @@ export async function handleCheck(request, env) {
       .bind(t, host, project, mac).run();
   }
 
-  const productRows = (await env.DB.prepare('SELECT code, trial_days FROM products').all()).results;
+  const productRows = (await env.DB.prepare('SELECT code, trial_days, created_at FROM products').all()).results;
   const known = new Map(productRows.map((p) => [p.code, p]));
 
   // Licences bought with this controller's project code are already bound to it
@@ -83,7 +84,9 @@ export async function handleCheck(request, env) {
 
   // 2. Work out the state of every product on this controller
   const products = {};
+  const dealer = await dealerCover(env, mac, t);   // a dealer subscription covering this project
   for (const code of wanted) {
+    if (dealer && dealer(known.get(code))) { products[code] = { state: 'licensed', days_left: 0 }; continue; }
     const active = await env.DB.prepare(
       "SELECT id, licence_key FROM licences WHERE controller_mac = ? AND product_code = ? AND status = 'active' LIMIT 1",
     ).bind(mac, code).first();

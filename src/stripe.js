@@ -1,9 +1,10 @@
 // Stripe Checkout, webhook and order fulfilment (no Stripe library needed)
+import { handleDealerEvent } from './dealer.js';
 import { json, now, hmacHex, safeEqual, newLicenceKey, logEvent, esc, normaliseProjectCode, ensureControllersTable, normaliseKey } from './lib.js';
 
 const STRIPE = 'https://api.stripe.com/v1';
 
-async function stripe(env, method, path, params) {
+export async function stripe(env, method, path, params) {
   const res = await fetch(STRIPE + path, {
     method,
     headers: {
@@ -155,6 +156,7 @@ export async function handleWebhook(request, env) {
   if (!sigs.some((s) => safeEqual(s, expected))) return json({ ok: false }, 400);
 
   const event = JSON.parse(payload);
+  if (await handleDealerEvent(env, event)) return json({ received: true });
   if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
     await fulfil(env, event.data.object.id);
   }

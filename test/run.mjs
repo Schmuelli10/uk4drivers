@@ -365,4 +365,174 @@ await test('www redirects to main domain; static pages served', async () => {
   assert.equal(await (await call('/')).text(), 'static');
 });
 
+
+console.log('Dealer subscription');
+{
+  const prevFetch = globalThis.fetch;
+  const emails = [];
+  let fakeSub = null;
+  const checkoutBodies = [];
+  globalThis.fetch = async (url, opts = {}) => {
+    url = String(url);
+    if (url === 'https://api.stripe.com/v1/customers' && opts.method === 'POST') return new Response(JSON.stringify({ id: 'cus_dealer1' }), { status: 200 });
+    if (url === 'https://api.stripe.com/v1/checkout/sessions' && opts.method === 'POST' && String(opts.body).includes('mode=subscription')) {
+      checkoutBodies.push(new URLSearchParams(opts.body));
+      return new Response(JSON.stringify({ id: 'cs_test_sub0000001', url: 'https://checkout.stripe.com/pay/cs_test_sub0000001' }), { status: 200 });
+    }
+    if (url.startsWith('https://api.stripe.com/v1/checkout/sessions/cs_test_sub')) return new Response(JSON.stringify({ id: 'cs_test_sub0000001', mode: 'subscription', client_reference_id: '1', subscription: 'sub_1', customer: 'cus_dealer1' }), { status: 200 });
+    if (url.startsWith('https://api.stripe.com/v1/subscriptions/')) return new Response(JSON.stringify(fakeSub), { status: 200 });
+    if (url === 'https://api.stripe.com/v1/billing_portal/sessions') return new Response(JSON.stringify({ url: 'https://billing.stripe.com/p/session_x' }), { status: 200 });
+    if (url.startsWith('https://api.resend.com')) { emails.push(JSON.parse(opts.body)); return new Response('{}', { status: 200 }); }
+    return prevFetch(url, opts);
+  };
+  const T = Math.floor(Date.now() / 1000);
+  const form = (o) => { const fd = new FormData(); for (const [k, v] of Object.entries(o)) fd.set(k, v); return fd; };
+  const as = (ck) => (path, init = {}) => call(path, { ...init, headers: { cookie: ck, ...(init.headers || {}) } });
+  let dealerCookie;
+  const MAC_D = '000FFFDDDD01', MAC_E = '000FFFDDDD02';
+  env.DB.raw.prepare('UPDATE products SET created_at = ?').run(T - 100 * 86400);
+
+  await test('account pages need sign-in', async () => {
+    const r = await call('/account');
+    assert.equal(r.status, 303); assert.equal(r.headers.get('location'), '/account/login');
+    assert.equal((await call('/account/login')).status, 200);
+  });
+  await test('sign-up checks input, creates account and signs in', async () => {
+    let r = await call('/account/signup', { method: 'POST', body: form({ name: 'Rob', company: 'RJK Multiroom', email: 'rob@rjk.example', password: 'short', terms: '1' }) });
+    assert.equal(r.status, 400); assert.match(await r.text(), /at least 10 characters/);
+    r = await call('/account/signup', { method: 'POST', body: form({ name: 'Rob', company: 'RJK Multiroom', email: 'Rob@RJK.example', password: 'longenough-pw', terms: '1' }) });
+    assert.equal(r.status, 303);
+    dealerCookie = r.headers.get('set-cookie').split(';')[0];
+    assert.match(r.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Lax/);
+    const row = env.DB.raw.prepare('SELECT * FROM dealers WHERE email = ?').get('rob@rjk.example');
+    assert.ok(row && row.pass.startsWith('pbkdf2$100000$') && !row.pass.includes('longenough'));
+    r = await call('/account/signup', { method: 'POST', body: form({ name: 'X', company: 'Y', email: 'rob@rjk.example', password: 'longenough-pw', terms: '1' }) });
+    assert.match(await r.text(), /already an account/);
+  });
+  const me = () => as(dealerCookie);
+  await test('unsubscribed dealer sees plans and cannot add projects', async () => {
+    const t = await (await me()('/account')).text();
+    assert.match(t, /Not subscribed/); assert.match(t, /£25 <span>a month/); assert.match(t, /£250 <span>a year/);
+    const r = await me()('/account/projects', { method: 'POST', body: form({ project_code: 'AAAA-BBBB', customer_name: 'Smith' }) });
+    assert.match(await r.text(), /isn.t active/);
+  });
+  await test('subscribe opens Stripe Checkout in subscription mode (£25 monthly)', async () => {
+    const r = await me()('/account/subscribe', { method: 'POST', body: form({ plan: 'monthly' }) });
+    assert.equal(r.status, 303); assert.equal(r.headers.get('location'), 'https://checkout.stripe.com/pay/cs_test_sub0000001');
+    const b = checkoutBodies.at(-1);
+    assert.equal(b.get('mode'), 'subscription'); assert.equal(b.get('customer'), 'cus_dealer1');
+    assert.equal(b.get('line_items[0][price_data][unit_amount]'), '2500');
+    assert.equal(b.get('line_items[0][price_data][recurring][interval]'), 'month');
+    assert.equal(b.get('subscription_data[metadata][dealer_id]'), '1');
+  });
+  await test('subscription webhook activates the dealer', async () => {
+    fakeSub = { id: 'sub_1', status: 'active', customer: 'cus_dealer1', metadata: { dealer_id: '1' }, cancel_at_period_end: false,
+      items: { data: [{ current_period_end: T + 30 * 86400, price: { recurring: { interval: 'month' } } }] } };
+    const ev = JSON.stringify({ type: 'customer.subscription.created', data: { object: { id: 'sub_1', customer: 'cus_dealer1' } } });
+    assert.equal((await webhook(ev)).status, 200);
+    const d = env.DB.raw.prepare('SELECT * FROM dealers WHERE id = 1').get();
+    assert.equal(d.sub_status, 'active'); assert.equal(d.paid_through, T + 30 * 86400); assert.equal(d.plan, 'monthly');
+    assert.ok(emails.some((e) => /New dealer subscription/.test(e.subject)), 'owner told about new dealer');
+    const t = await (await me()('/account')).text();
+    assert.match(t, /Active/); assert.match(t, /Manage billing/);
+  });
+  await test('return from Checkout syncs too', async () => {
+    const r = await me()('/account/subscribed?session_id=cs_test_sub0000001');
+    assert.equal(r.headers.get('location'), '/account?welcome=1');
+  });
+  let codeD;
+  await test('adding a project licenses every driver on that controller', async () => {
+    const first = await check({ mac: MAC_D, nonce: 'dealer0001', products: ['hive', 'pyronix'] });
+    assert.equal(first.products.hive.state, 'trial');
+    codeD = first.project_code;
+    let r = await me()('/account/projects', { method: 'POST', body: form({ project_code: 'ZZZZ-ZZZZ', customer_name: 'Nobody' }) });
+    assert.match(await r.text(), /haven.t seen a controller/);
+    r = await me()('/account/projects', { method: 'POST', body: form({ project_code: codeD.toLowerCase().replace('-', ''), customer_name: 'Mr & Mrs Smith', site_address: '1 High St' }) });
+    assert.equal(r.status, 303);
+    const after = await check({ mac: MAC_D, nonce: 'dealer0002', products: ['hive', 'pyronix'] });
+    assert.deepEqual(after.products, { hive: { state: 'licensed', days_left: 0 }, pyronix: { state: 'licensed', days_left: 0 } });
+    assert.ok(verifySig(after));
+    const t = await (await me()('/account')).text();
+    assert.match(t, /Mr &amp; Mrs Smith/); assert.match(t, new RegExp(codeD));
+  });
+  await test('a project can only belong to one dealer; others cannot see it', async () => {
+    let r = await call('/account/signup', { method: 'POST', body: form({ name: 'Other', company: 'Other AV', email: 'other@av.example', password: 'another-password', terms: '1' }) });
+    const other = as(r.headers.get('set-cookie').split(';')[0]);
+    env.DB.raw.prepare('UPDATE dealers SET comp_until = ? WHERE email = ?').run(T + 86400 * 30, 'other@av.example');
+    r = await other('/account/projects', { method: 'POST', body: form({ project_code: codeD, customer_name: 'Steal' }) });
+    assert.match(await r.text(), /linked to another dealer/);
+    r = await other('/account/projects/1');
+    assert.equal(r.status, 303);
+    assert.match(await (await other('/account')).text(), /Free dealer access/);
+  });
+  await test('edit customer details', async () => {
+    await me()('/account/projects/1', { method: 'POST', body: form({ customer_name: 'The Smiths', customer_phone: '01234' }) });
+    assert.equal(env.DB.raw.prepare('SELECT customer_name FROM dealer_projects WHERE id = 1').get().customer_name, 'The Smiths');
+    assert.match(await (await me()('/account/projects/1')).text(), /The Smiths/);
+  });
+  await test('billing portal link', async () => {
+    const r = await me()('/account/billing', { method: 'POST' });
+    assert.equal(r.headers.get('location'), 'https://billing.stripe.com/p/session_x');
+  });
+  await test('after cancelling, projects stay licensed for drivers released before the end', async () => {
+    fakeSub = { ...fakeSub, status: 'canceled', ended_at: T - 5 * 86400 };
+    await webhook(JSON.stringify({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', customer: 'cus_dealer1' } } }));
+    const d = env.DB.raw.prepare('SELECT * FROM dealers WHERE id = 1').get();
+    assert.equal(d.sub_status, 'canceled'); assert.equal(d.paid_through, T - 5 * 86400);
+    env.DB.raw.prepare("INSERT INTO products (code, name, price_pence, active, trial_days, created_at) VALUES ('newdrv', 'New Driver', 7900, 1, 14, ?)").run(T);
+    const r = await check({ mac: MAC_D, nonce: 'dealer0003', products: ['hive', 'newdrv'] });
+    assert.equal(r.products.hive.state, 'licensed');
+    assert.equal(r.products.newdrv.state, 'trial');
+    const t = await (await me()('/account')).text();
+    assert.match(t, /Ended/);
+    const add = await me()('/account/projects', { method: 'POST', body: form({ project_code: 'AAAA-BBBB', customer_name: 'X' }) });
+    assert.match(await add.text(), /isn.t active/);
+  });
+  await test('removing a project ends its cover', async () => {
+    await me()('/account/projects/1/remove', { method: 'POST' });
+    const r = await check({ mac: MAC_D, nonce: 'dealer0004', products: ['hive'] });
+    assert.equal(r.products.hive.state, 'trial'); // back to its own trial (started at the first check)
+  });
+  await test('sign in, wrong password, sign out', async () => {
+    let r = await call('/account/login', { method: 'POST', body: form({ email: 'rob@rjk.example', password: 'wrong-password' }) });
+    assert.match(await r.text(), /don.t match/);
+    r = await call('/account/login', { method: 'POST', body: form({ email: 'ROB@rjk.example', password: 'longenough-pw' }) });
+    assert.equal(r.status, 303);
+    const ck = r.headers.get('set-cookie').split(';')[0];
+    await as(ck)('/account/logout', { method: 'POST' });
+    assert.equal((await as(ck)('/account')).status, 303);
+  });
+  await test('password reset by email link', async () => {
+    emails.length = 0;
+    await call('/account/forgot', { method: 'POST', body: form({ email: 'rob@rjk.example' }) });
+    const link = emails[0].html.match(/https:\/\/uk4drivers\.co\.uk\/account\/reset\?token=([0-9a-f]{64})/);
+    assert.ok(link);
+    await call('/account/forgot', { method: 'POST', body: form({ email: 'nobody@x.example' }) });
+    assert.equal(emails.length, 1, 'no email for unknown address');
+    let r = await call('/account/reset', { method: 'POST', body: form({ token: link[1], password: 'brand-new-password' }) });
+    assert.equal(r.headers.get('location'), '/account/login?reset=1');
+    assert.equal((await me()('/account')).status, 303, 'old sessions signed out');
+    r = await call('/account/reset', { method: 'POST', body: form({ token: link[1], password: 'again-new-password' }) });
+    assert.match(await r.text(), /expired or has already been used/);
+    r = await call('/account/login', { method: 'POST', body: form({ email: 'rob@rjk.example', password: 'brand-new-password' }) });
+    assert.equal(r.status, 303);
+  });
+  await test('cross-site form posts refused', async () => {
+    const r = await call('/account/login', { method: 'POST', body: form({ email: 'a', password: 'b' }), headers: { origin: 'https://evil.example' } });
+    assert.equal(r.status, 403);
+  });
+  await test('admin sees dealers and can give free access or block', async () => {
+    assert.match(await (await admin('/admin/dealers')).text(), /RJK Multiroom/);
+    assert.match(await (await admin('/admin/dealer/1')).text(), /The Smiths/);
+    await admin('/admin/dealer/1/comp', { method: 'POST', body: form({ months: '2' }) });
+    assert.ok(env.DB.raw.prepare('SELECT comp_until FROM dealers WHERE id = 1').get().comp_until > T + 59 * 86400);
+    await admin('/admin/dealer/1/block', { method: 'POST' });
+    const r = await call('/account/login', { method: 'POST', body: form({ email: 'rob@rjk.example', password: 'brand-new-password' }) });
+    const t = await (await as(r.headers.get('set-cookie').split(';')[0])('/account')).text();
+    assert.match(t, /suspended/);
+    assert.match(await (await admin('/admin')).text(), /Paying dealers/);
+  });
+  globalThis.fetch = prevFetch;
+}
+
 console.log(`\n${passed} tests passed`);

@@ -4,6 +4,7 @@ import { handleCheck } from './licence.js';
 import { handleCheckout, handleWebhook, handleOrder, handleActivate } from './stripe.js';
 import { handleAdmin } from './admin.js';
 import { handleContact } from './contact.js';
+import { handleAccount } from './dealer.js';
 
 const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
@@ -40,6 +41,7 @@ export default {
       if (p.startsWith('/api/')) return json({ ok: false, error: 'not_found' }, 404);
 
       if (p === '/admin' || p.startsWith('/admin/')) return withHeaders(await handleAdmin(request, env));
+      if (p === '/account' || p.startsWith('/account/')) return withHeaders(await handleAccount(request, env));
 
       // Everything else: the static website in /public
       return withHeaders(await env.ASSETS.fetch(request));
