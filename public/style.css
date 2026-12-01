@@ -15,6 +15,7 @@
   --live-dk:#5f381e;
   --neutral:#1d5ea6;    /* blue: links */
   --red:#a3302a;
+  --slate:#5d6b75;
   --earth-g:#2f8a3c; --earth-y:#e2c21c;
   --screen:#151b20;
   --max:1120px;
@@ -94,6 +95,7 @@ section.alt{background:var(--paper);border-top:1px solid var(--line);border-bott
 .product.wire-neutral{border-left-color:var(--neutral)}
 .product.wire-ink{border-left-color:var(--screen)}
 .product.wire-red{border-left-color:var(--red)}
+.product.wire-slate{border-left-color:var(--slate)}
 .product h3 a{color:var(--ink);text-decoration:none}
 .product h3 a:hover{color:var(--live)}
 .product p{color:var(--muted);margin:10px 0 0}
@@ -131,6 +133,7 @@ details p{color:var(--muted);margin:10px 0 0;max-width:62ch}
 .page-hero.wire-neutral{box-shadow:inset 0 6px 0 var(--neutral)}
 .page-hero.wire-ink{box-shadow:inset 0 6px 0 var(--screen)}
 .page-hero.wire-red{box-shadow:inset 0 6px 0 var(--red)}
+.page-hero.wire-slate{box-shadow:inset 0 6px 0 var(--slate)}
 .page-hero h1{max-width:18ch}
 .crumb{font-size:15px;margin-bottom:14px}
 .split{display:grid;grid-template-columns:1.4fr 1fr;gap:56px;align-items:start}
