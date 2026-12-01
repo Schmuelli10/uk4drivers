@@ -41,7 +41,7 @@ button.bad{background:var(--bad);color:#fff}button.ghost{background:transparent;
 form.inline{display:inline-flex;gap:6px;align-items:center;margin:0 6px 6px 0}.tag{padding:1px 7px;border-radius:10px;font-size:12px;background:#263445}
 .tag.active,.tag.licensed{background:#1d4a44;color:#7ee2d5}.tag.revoked,.tag.expired{background:#4a1f1d;color:#f3a29d}.tag.trial{background:#4a3a1d;color:#f0cf8a}
 .muted{color:var(--muted)}.grid2{display:grid;grid-template-columns:180px 1fr;gap:6px 14px}.box{background:var(--panel);border:1px solid var(--line);padding:16px;border-radius:6px;margin-bottom:14px}
-</style></head><body>${nav ? `<header><b>uk4drivers admin</b><a href="/admin">Dashboard</a><a href="/admin/licences">Licences</a><a href="/admin/customers">Customers</a><a href="/admin/dealers">Dealers</a><a href="/admin/messages">Messages</a><a href="/admin/trials">Trials</a><a href="/admin/issue">Issue licence</a><a href="/admin/products">Drivers &amp; prices</a><a href="/admin/logout" style="margin-left:auto">Log out</a></header>` : ''}
+</style></head><body>${nav ? `<header><b>uk4drivers admin</b><a href="/admin">Dashboard</a><a href="/admin/licences">Licences</a><a href="/admin/customers">Customers</a><a href="/admin/dealers">Dealers</a><a href="/admin/messages">Messages</a><a href="/admin/trials">Trials</a><a href="/admin/controllers">Controllers</a><a href="/admin/issue">Issue licence</a><a href="/admin/products">Drivers &amp; prices</a><a href="/admin/logout" style="margin-left:auto">Log out</a></header>` : ''}
 <main>${body}</main></body></html>`);
 }
 
@@ -221,6 +221,26 @@ export async function handleAdmin(request, env) {
       FROM licences WHERE customer_email IS NOT NULL GROUP BY customer_email ORDER BY last DESC LIMIT 1000`);
     return page('Customers', `<h1>Customers</h1><table><tr><th>Customer</th><th>Drivers</th><th>Licences</th><th>Activated</th><th>Spent</th><th>Last purchase</th></tr>
       ${rows.map((c) => `<tr><td>${esc(c.name || '')}<br><a href="/admin/licences?q=${encodeURIComponent(c.email)}">${esc(c.email)}</a></td><td>${esc(c.products)}</td><td>${c.n}</td><td>${c.used}</td><td>${fmtGBP(c.spent)}</td><td class="muted">${fmtDate(c.last)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No customers yet</td></tr>'}</table>`);
+  }
+
+  // ---------- Controllers (every Licence Manager that has checked in) ----------
+  if (path === '/admin/controllers') {
+    await ensureControllersTable(env);
+    const q = (url.searchParams.get('q') || '').trim();
+    const like = `%${q}%`;
+    const rows = await all(`SELECT c.*,
+        (SELECT GROUP_CONCAT(t.product_code) FROM trials t WHERE t.controller_mac = c.mac) AS trials,
+        (SELECT GROUP_CONCAT(l.product_code) FROM licences l WHERE l.controller_mac = c.mac AND l.status = 'active') AS licences
+      FROM controllers c
+      WHERE (?1 = '' OR c.project_code LIKE ?2 OR c.mac LIKE ?2 OR c.project_name LIKE ?2 OR c.controller_host LIKE ?2)
+      ORDER BY c.last_seen DESC LIMIT 500`, q, like);
+    return page('Controllers', `<h1>Controllers</h1>
+      <p class="muted">Every controller whose Licence Manager has checked in, newest first. If a customer's controller is here but shows no trial for a driver, the Licence Manager is online but that driver hasn't registered with it.</p>
+      <form method="get" class="inline"><input name="q" value="${esc(q)}" placeholder="Search project code, MAC, project name" size="40"><button>Search</button></form>
+      <table><tr><th>Project code</th><th>Project / controller</th><th>MAC</th><th>Trials</th><th>Licences</th><th>First seen</th><th>Last check-in</th></tr>
+      ${rows.map((c) => `<tr><td class="mono">${esc(c.project_code)}</td><td>${esc(c.project_name || '—')}<br><span class="muted">${esc(c.controller_host || '')}</span></td>
+        <td class="mono muted">${esc(c.mac)}</td><td>${esc(c.trials || '—')}</td><td>${esc(c.licences || '—')}</td>
+        <td class="muted">${fmtDate(c.first_seen)}</td><td class="muted">${fmtDate(c.last_seen)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No controllers yet</td></tr>'}</table>`);
   }
 
   // ---------- Dealers ----------
