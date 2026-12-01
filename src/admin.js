@@ -253,11 +253,11 @@ export async function handleAdmin(request, env) {
       : `<span class="tag ${d.paid_through ? 'expired' : ''}">${d.paid_through ? 'ended' : 'not subscribed'}</span>`;
     return page('Dealers', `<h1>Dealers</h1><p class="muted">Monthly ${fmtGBP(planPrice(env, 'monthly'))}, annual ${fmtGBP(planPrice(env, 'annual'))}. Projects added while subscribed stay licensed after cancelling (for drivers released before then).</p>
       <table><tr><th>Dealer</th><th>Plan</th><th>Status</th><th>Paid until</th><th>Projects</th><th>Signed up</th><th>Last sign-in</th></tr>
-      ${rows.map((d) => `<tr><td><a href="/admin/dealer/${d.id}">${esc(d.company || '(no company)')}</a><br><span class="muted">${esc(d.name || '')} · ${esc(d.email)}</span></td>
+      ${rows.map((d) => `<tr><td><a href="/admin/dealer/${d.id}">${esc(d.company || '(no company)')}</a><br><span class="muted">${esc(d.name || '')} · ${esc(d.email)}</span>${d.email_verified_at ? '' : ' <span class="tag expired">email not verified</span>'}</td>
         <td>${esc(d.plan || '—')}</td><td>${st(d)}${d.cancel_at_period_end ? ' <span class="tag">cancelling</span>' : ''}</td><td class="muted">${fmtDate(Math.max(d.paid_through || 0, d.comp_until || 0) || null)}</td>
         <td>${d.projects}</td><td class="muted">${fmtDate(d.created_at)}</td><td class="muted">${fmtDate(d.last_login_at)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No dealers yet</td></tr>'}</table>`);
   }
-  const dm = path.match(/^\/admin\/dealer\/(\d+)(?:\/(comp|block|unblock|notes|unproject|delete))?$/);
+  const dm = path.match(/^\/admin\/dealer\/(\d+)(?:\/(comp|block|unblock|notes|unproject|delete|verify))?$/);
   if (dm) {
     await ensureDealerTables(env);
     await ensureControllersTable(env);
@@ -270,6 +270,7 @@ export async function handleAdmin(request, env) {
         const months = Math.max(0, Math.min(36, Number(f('months')) || 0));
         await DB.prepare('UPDATE dealers SET comp_until = ? WHERE id = ?').bind(months ? Math.max(now(), d.comp_until || 0) + months * 30 * 86400 : 0, id).run();
       }
+      if (act === 'verify') await DB.prepare('UPDATE dealers SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?').bind(now(), id).run();
       if (act === 'block') await DB.prepare('UPDATE dealers SET blocked = 1 WHERE id = ?').bind(id).run();
       if (act === 'unblock') await DB.prepare('UPDATE dealers SET blocked = 0 WHERE id = ?').bind(id).run();
       if (act === 'notes') await DB.prepare('UPDATE dealers SET notes = ? WHERE id = ?').bind(f('notes') || null, id).run();
@@ -287,7 +288,7 @@ export async function handleAdmin(request, env) {
     const btn = (act, label, cls = '', confirmMsg = '', extra = '') => `<form class="inline" method="post" action="/admin/dealer/${id}/${act}" ${confirmMsg ? `onsubmit="return confirm('${confirmMsg}')"` : ''}>${extra}<button class="${cls}">${label}</button></form>`;
     return page(d.company || d.email, `<h1>${esc(d.company || d.email)}</h1>
       <div class="box grid2">
-        <span class="muted">Contact</span><span>${esc(d.name || '—')} · <a href="mailto:${esc(d.email)}">${esc(d.email)}</a>${d.phone ? ' · ' + esc(d.phone) : ''}</span>
+        <span class="muted">Contact</span><span>${esc(d.name || '—')} · <a href="mailto:${esc(d.email)}">${esc(d.email)}</a>${d.phone ? ' · ' + esc(d.phone) : ''} ${d.email_verified_at ? '<span class="tag licensed">email verified</span>' : '<span class="tag expired">email not verified</span>'}</span>
         <span class="muted">Status</span><span>${d.blocked ? '<span class="tag revoked">blocked</span>' : dealerActive(d) ? '<span class="tag licensed">active</span>' : '<span class="tag expired">not active</span>'} Stripe: ${esc(d.sub_status)}${d.cancel_at_period_end ? ' (cancelling)' : ''}</span>
         <span class="muted">Plan</span><span>${esc(d.plan || '—')}</span>
         <span class="muted">Paid until</span><span>${fmtDate(d.paid_through || null)}</span>
@@ -296,6 +297,7 @@ export async function handleAdmin(request, env) {
         <span class="muted">Signed up / last sign-in</span><span>${fmtDate(d.created_at)} / ${fmtDate(d.last_login_at)}</span>
       </div>
       <div class="box">
+        ${d.email_verified_at ? '' : btn('verify', 'Mark email verified', 'ghost', 'Mark this email as verified without a code?')}
         ${btn('comp', 'Give free access', 'ghost', '', '<input name="months" value="1" size="3"> months ')}
         ${d.comp_until > now() ? btn('comp', 'End free access', 'ghost', 'End the free access now?', '<input type="hidden" name="months" value="0">') : ''}
         ${d.blocked ? btn('unblock', 'Unblock') : btn('block', 'Block dealer', 'bad', 'Block this dealer? They cannot sign in and their projects stop being licensed by the subscription.')}
