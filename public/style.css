@@ -241,3 +241,4 @@ section.no-top{padding-top:8px}
 .drv:hover .drv-link{text-decoration:underline}
 .drv-none{padding:28px;background:var(--paper);border:1px dashed #b9c1bd;border-radius:8px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.drv{transition:none}}
+.gallery.g1{max-width:760px}
