@@ -1,6 +1,6 @@
 {
  "v": 1,
- "ts": 1796328674,
+ "ts": 1796330150,
  "drivers": [
   {
    "file": "Ajax_Camera_DoorBell.c4z",
@@ -115,6 +115,48 @@
    "url": "https://uk4drivers.co.uk/updates/hive_hot_water.c4z"
   },
   {
+   "file": "legrand_myhome_blind.c4z",
+   "version": 1206,
+   "sha256": "3e77c407b35c3eaf5d4002c2921871fc4a57d696c9da6e3feea901b327337052",
+   "size": 23508,
+   "url": "https://uk4drivers.co.uk/updates/legrand_myhome_blind.c4z"
+  },
+  {
+   "file": "legrand_myhome_dimmer.c4z",
+   "version": 1206,
+   "sha256": "5b08481c3a75d4c2537a6980c1033b1984ed521ba6044a1b531a36716c74c1f6",
+   "size": 23926,
+   "url": "https://uk4drivers.co.uk/updates/legrand_myhome_dimmer.c4z"
+  },
+  {
+   "file": "legrand_myhome_gateway.c4z",
+   "version": 2206,
+   "sha256": "2dbca78eef14cdf59eafe17a03edd52cf92478d62e5f5d47d618b555fe5664f9",
+   "size": 63486,
+   "url": "https://uk4drivers.co.uk/updates/legrand_myhome_gateway.c4z"
+  },
+  {
+   "file": "legrand_myhome_keypad.c4z",
+   "version": 1206,
+   "sha256": "929b927ec1915c444f835469f63b7430632756d797a80ebc4c5ca89dff301e94",
+   "size": 19673,
+   "url": "https://uk4drivers.co.uk/updates/legrand_myhome_keypad.c4z"
+  },
+  {
+   "file": "legrand_myhome_switch.c4z",
+   "version": 1206,
+   "sha256": "2b4e6a69218feaff90e8362bd17d5160cfa87bc5ffe55bc0d573bc86beb7c3dd",
+   "size": 23664,
+   "url": "https://uk4drivers.co.uk/updates/legrand_myhome_switch.c4z"
+  },
+  {
+   "file": "legrand_myhome_thermostat.c4z",
+   "version": 1206,
+   "sha256": "6addec446dbefe2f4a5e9a993d54d142328a34f874e8262c6b173e964a0d870c",
+   "size": 29197,
+   "url": "https://uk4drivers.co.uk/updates/legrand_myhome_thermostat.c4z"
+  },
+  {
    "file": "lightwave_fast_bridge.c4z",
    "version": 2214,
    "sha256": "7244838590b6694a1c77778671ebcd9cc58e01dc43a59abea0d48ae8ffa5aae6",
@@ -165,11 +207,11 @@
   },
   {
    "file": "uk4drivers_licence.c4z",
-   "version": 1215,
-   "sha256": "7d128bb3f30010190446fe5b7f17c6705f201eb83306b7a89a813eb07f84131a",
-   "size": 39025,
+   "version": 1216,
+   "sha256": "d994b54a028662294fd3f6d667ee44171b78146f87c52b14d94f16ebef97ada2",
+   "size": 39137,
    "url": "https://uk4drivers.co.uk/updates/uk4drivers_licence.c4z"
   }
  ],
- "sig": "4a425636eb9cbb64df7a413aa7d7ff526632e1b13052a7114f2115c6d13792b4"
+ "sig": "47882bdb87651223a7d9c871a51ea340700c2f5d11967ddfbf5561e4e35251ff"
 }
