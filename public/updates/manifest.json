@@ -1,6 +1,6 @@
 {
  "v": 1,
- "ts": 1796336335,
+ "ts": 1796336618,
  "drivers": [
   {
    "file": "Ajax_Camera_DoorBell.c4z",
@@ -81,16 +81,16 @@
   },
   {
    "file": "dooya_connector_blind.c4z",
-   "version": 1202,
-   "sha256": "ac5c678592b1fb3906d7be654205286cf5fe30daa171988837097e399c406267",
-   "size": 14247,
+   "version": 1203,
+   "sha256": "c1d0cd73fa7199f338fa5ff1448b80a75d2dffc99c9713c9f046722d8e12d176",
+   "size": 14253,
    "url": "https://uk4drivers.co.uk/updates/dooya_connector_blind.c4z"
   },
   {
    "file": "dooya_connector_bridge.c4z",
-   "version": 2202,
-   "sha256": "fba1680f2992d784242a5e64c6ee7cae19a058ee7892113cbce4ed4a20f755ba",
-   "size": 47508,
+   "version": 2203,
+   "sha256": "e064c9d6fe7327feedf17bdf018aab0eff536da96df6f2de7622dcebabdca4e2",
+   "size": 49575,
    "url": "https://uk4drivers.co.uk/updates/dooya_connector_bridge.c4z"
   },
   {
@@ -227,5 +227,5 @@
    "url": "https://uk4drivers.co.uk/updates/uk4drivers_licence.c4z"
   }
  ],
- "sig": "cf42db745ce5227783709087d28437581ae526821fd1391f4ffd6d7c408de7f9"
+ "sig": "9db0c339731c7583c20668ab825dba13162f5679588bdc0d8562938f6c9729eb"
 }
