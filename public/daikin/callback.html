@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daikin sign-in – uk4drivers</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#edefee">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<style>
+.code-row{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 8px}
+.code-row input{flex:1 1 280px;font:600 17px/1.2 ui-monospace,Menlo,Consolas,monospace;padding:13px 14px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+.cb-ok{color:var(--live);font-weight:600;min-height:1.4em}
+.cb-steps{margin:18px 0 0 20px}
+.cb-steps li{margin:6px 0}
+.cb-err{border-left:4px solid #b3261e}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="logo" href="/" aria-label="uk4drivers home">uk<b>4</b>drivers</a></div></header>
+<main id="main">
+<section class="hero page-hero"><div class="wrap"><h1 id="cb-title">Daikin sign-in</h1>
+<p class="lead" id="cb-lead">One more step to connect the Daikin Bridge to Daikin Onecta.</p></div></section>
+<section class="tight"><div class="wrap">
+
+<div class="card" id="cb-ok" hidden>
+<h3>Signed in to Daikin. Now copy this code</h3>
+<div class="code-row">
+<input id="cb-code" type="text" readonly aria-label="Daikin authorisation code">
+<button class="btn" id="cb-copy" type="button">Copy code</button>
+</div>
+<p class="cb-ok" id="cb-copied" aria-live="polite"></p>
+<ol class="cb-steps">
+<li>In Composer, open the <b>Daikin Bridge</b> driver's properties.</li>
+<li>Paste the code into <b>Authorisation Code</b> and press Set.</li>
+<li><b>Cloud Status</b> changes to <i>Connected</i>.</li>
+</ol>
+<p>Do this within a couple of minutes: the code only works once and expires quickly. If it's too late, run the sign-in link from the bridge again.</p>
+</div>
+
+<div class="card cb-err" id="cb-fail" hidden>
+<h3>Daikin didn't sign you in</h3>
+<p id="cb-reason"></p>
+<ul class="cb-steps">
+<li>Use <b>Google Chrome</b>. Daikin's pages don't always work in Safari.</li>
+<li>Check the app's <b>Redirect URI</b> at Daikin is exactly <code>https://uk4drivers.co.uk/daikin/callback</code>, and the same in the bridge.</li>
+<li>Log in with the Daikin Onecta account that the air conditioners are on.</li>
+</ul>
+</div>
+
+<div class="card" id="cb-none" hidden>
+<h3>Nothing to show here</h3>
+<p>This page shows the code after you sign in to Daikin. Start from the <b>Authorisation URL</b> in the Daikin Bridge driver.</p>
+</div>
+
+</div></section>
+</main>
+<footer><div class="wrap">
+<div class="f-brand"><a class="logo" href="/">uk<b>4</b>drivers</a><p>Control4 drivers for the systems in UK homes.</p></div>
+<p class="f-small">Daikin and Onecta are trademarks of Daikin. uk4drivers is independent and isn't affiliated with or endorsed by Daikin. This page doesn't send or store your code anywhere; it only shows it so you can copy it.</p>
+</div></footer>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var code = q.get('code');
+  var err = q.get('error');
+  // keep the one-time code out of the browser history
+  if (code || err) history.replaceState(null, '', location.pathname);
+  function show(id) { document.getElementById(id).hidden = false; }
+  if (code) {
+    var box = document.getElementById('cb-code');
+    box.value = code;
+    show('cb-ok');
+    box.addEventListener('focus', function () { box.select(); });
+    document.getElementById('cb-copy').addEventListener('click', function () {
+      var done = function () { document.getElementById('cb-copied').textContent = 'Copied. Paste it into Authorisation Code in Composer.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done, function () { box.select(); document.execCommand('copy'); done(); });
+      } else { box.select(); document.execCommand('copy'); done(); }
+    });
+  } else if (err) {
+    document.getElementById('cb-reason').textContent = 'Daikin said: ' + err + (q.get('error_description') ? ' – ' + q.get('error_description') : '');
+    show('cb-fail');
+  } else {
+    show('cb-none');
+  }
+})();
+</script>
+</body>
+</html>
