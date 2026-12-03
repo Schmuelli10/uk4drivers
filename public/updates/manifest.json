@@ -1,6 +1,6 @@
 {
  "v": 1,
- "ts": 1796336814,
+ "ts": 1796337113,
  "drivers": [
   {
    "file": "Ajax_Camera_DoorBell.c4z",
@@ -193,30 +193,30 @@
   },
   {
    "file": "tuya_bridge.c4z",
-   "version": 2202,
-   "sha256": "b6f1a950039db417516b8888d7e5ab0617e645a54e4c59ef61855fbda0623f96",
-   "size": 48770,
+   "version": 2203,
+   "sha256": "9c95db0bd4e9328399866a1ebcc05fca1dd0543bf448ad88fffd76fd3383fc59",
+   "size": 50444,
    "url": "https://uk4drivers.co.uk/updates/tuya_bridge.c4z"
   },
   {
    "file": "tuya_light.c4z",
-   "version": 1202,
-   "sha256": "59f75eb5b1f0073f108e40724d0fdec0a95cc4341c97b676caedb861db2ea0fd",
-   "size": 32038,
+   "version": 1203,
+   "sha256": "5d0693cac59194284bdc5725484fc7921b9d7eb415af11727722f3e8442b34ab",
+   "size": 33528,
    "url": "https://uk4drivers.co.uk/updates/tuya_light.c4z"
   },
   {
    "file": "tuya_sensor.c4z",
-   "version": 1202,
-   "sha256": "c5ab54d8de81fc3e15d0cf89531aaaab9082af86436aa535d05d8bee8c6b3534",
-   "size": 23617,
+   "version": 1203,
+   "sha256": "170650de28fe5dbfa4f989654b8cafc5f58f97f717ae490b4524f45eb5db43c7",
+   "size": 25108,
    "url": "https://uk4drivers.co.uk/updates/tuya_sensor.c4z"
   },
   {
    "file": "tuya_thermostat.c4z",
-   "version": 1202,
-   "sha256": "f4f10071387fe61377fab884f495b4ba145662e647636d3c252d0f2c81c3d6ff",
-   "size": 25793,
+   "version": 1203,
+   "sha256": "8f132ed23a74f7814dab6ccaa2f41f3b7a167bed3a74754d334c141f1056b115",
+   "size": 27288,
    "url": "https://uk4drivers.co.uk/updates/tuya_thermostat.c4z"
   },
   {
@@ -227,5 +227,5 @@
    "url": "https://uk4drivers.co.uk/updates/uk4drivers_licence.c4z"
   }
  ],
- "sig": "5c67c945d1011b2e50679bc634e2dc6b4b6694a3e0c95d706fefffef5ed98a90"
+ "sig": "b6bae810abbe19e6b8383a2db5eb052c838d4670d99598dcc77d16eb5153b0de"
 }
