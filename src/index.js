@@ -43,6 +43,13 @@ export default {
       if (p === '/admin' || p.startsWith('/admin/')) return withHeaders(await handleAdmin(request, env));
       if (p === '/account' || p.startsWith('/account/')) return withHeaders(await handleAccount(request, env));
 
+      // Driver auto-updates for the Licence Manager: never cached, so a new release is seen at once
+      if (p.startsWith('/updates/')) {
+        const r = withHeaders(await env.ASSETS.fetch(request));
+        r.headers.set('cache-control', 'no-store');
+        return r;
+      }
+
       // Everything else: the static website in /public
       return withHeaders(await env.ASSETS.fetch(request));
     } catch (e) {

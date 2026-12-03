@@ -1,0 +1,175 @@
+{
+ "v": 1,
+ "ts": 1796327750,
+ "drivers": [
+  {
+   "file": "Ajax_Camera_DoorBell.c4z",
+   "version": 2131,
+   "sha256": "dae4847dec75de0b78ca0b27831130bf46355065a50f1df078e97065eebdde5a",
+   "size": 72266,
+   "url": "https://uk4drivers.co.uk/updates/Ajax_Camera_DoorBell.c4z"
+  },
+  {
+   "file": "Apple_TV.c4z",
+   "version": 2110,
+   "sha256": "af07aea87cf898d99a6989efdf7a09ce8cd0243e49884e12cf4c35c2df682b1d",
+   "size": 340535,
+   "url": "https://uk4drivers.co.uk/updates/Apple_TV.c4z"
+  },
+  {
+   "file": "Dobiss_NXT_Bridge.c4z",
+   "version": 2103,
+   "sha256": "c4a93f33718c6dcde6c8e10c8daca512afba1c72acef2e1a14f3f60e904ff58e",
+   "size": 89458,
+   "url": "https://uk4drivers.co.uk/updates/Dobiss_NXT_Bridge.c4z"
+  },
+  {
+   "file": "Dobiss_NXT_Dimmer.c4z",
+   "version": 1103,
+   "sha256": "a8920a6081bf884970502d7bcf990f4fedbab35d7241ded9a8df70068645d462",
+   "size": 48993,
+   "url": "https://uk4drivers.co.uk/updates/Dobiss_NXT_Dimmer.c4z"
+  },
+  {
+   "file": "Dobiss_NXT_Shade.c4z",
+   "version": 1103,
+   "sha256": "1ad662430cde06b5d7c712c497bda6bf5e51a0597198523e4402dd1b57949f8a",
+   "size": 38649,
+   "url": "https://uk4drivers.co.uk/updates/Dobiss_NXT_Shade.c4z"
+  },
+  {
+   "file": "Dobiss_NXT_Switch.c4z",
+   "version": 1103,
+   "sha256": "a92fd44f3da0c3b36b98eea5557b110df0bd434757b7a48f28e24f3efebc0759",
+   "size": 46238,
+   "url": "https://uk4drivers.co.uk/updates/Dobiss_NXT_Switch.c4z"
+  },
+  {
+   "file": "Dobiss_NXT_Thermostat.c4z",
+   "version": 1103,
+   "sha256": "4f188aef0f49b6ae9d64ba9918f0e552a77bfd4e6c58a5d137e68422646cea5a",
+   "size": 51643,
+   "url": "https://uk4drivers.co.uk/updates/Dobiss_NXT_Thermostat.c4z"
+  },
+  {
+   "file": "Pyronix_Alarm.c4z",
+   "version": 2126,
+   "sha256": "9a0074892d656f542f01e4f770e3f863cedd9fe982e53bc3a65da08e71a2b2fa",
+   "size": 129471,
+   "url": "https://uk4drivers.co.uk/updates/Pyronix_Alarm.c4z"
+  },
+  {
+   "file": "Samsung_TV.c4z",
+   "version": 2127,
+   "sha256": "8845d299091921f13b3fa591ea5e70b2f714a5775f38faa907cbb567d7d12647",
+   "size": 433035,
+   "url": "https://uk4drivers.co.uk/updates/Samsung_TV.c4z"
+  },
+  {
+   "file": "dooya_connector_blind.c4z",
+   "version": 1202,
+   "sha256": "ac5c678592b1fb3906d7be654205286cf5fe30daa171988837097e399c406267",
+   "size": 14247,
+   "url": "https://uk4drivers.co.uk/updates/dooya_connector_blind.c4z"
+  },
+  {
+   "file": "dooya_connector_bridge.c4z",
+   "version": 2202,
+   "sha256": "fba1680f2992d784242a5e64c6ee7cae19a058ee7892113cbce4ed4a20f755ba",
+   "size": 47508,
+   "url": "https://uk4drivers.co.uk/updates/dooya_connector_bridge.c4z"
+  },
+  {
+   "file": "esi_account.c4z",
+   "version": 2201,
+   "sha256": "48093aa60b0f690adf5b66f50c9b115b00015e150272ae01008571b08346c6a3",
+   "size": 47113,
+   "url": "https://uk4drivers.co.uk/updates/esi_account.c4z"
+  },
+  {
+   "file": "esi_thermostat.c4z",
+   "version": 1201,
+   "sha256": "72ea9f1b351950c50d4a38ae9a5423a7389a7933cfa22b2eb375e8602226e0c3",
+   "size": 50888,
+   "url": "https://uk4drivers.co.uk/updates/esi_thermostat.c4z"
+  },
+  {
+   "file": "hive_account.c4z",
+   "version": 2018,
+   "sha256": "da27b2062fa3b21e46773d3060198c95d3dd6b1cc2336c94c1733dc6e2712b40",
+   "size": 68514,
+   "url": "https://uk4drivers.co.uk/updates/hive_account.c4z"
+  },
+  {
+   "file": "hive_heating_zone.c4z",
+   "version": 1022,
+   "sha256": "b45c38b5bb56d4be356cbc073de8f10cfd0a72c1b8c5f7b072e931f925b5cac6",
+   "size": 2063167,
+   "url": "https://uk4drivers.co.uk/updates/hive_heating_zone.c4z"
+  },
+  {
+   "file": "hive_hot_water.c4z",
+   "version": 1018,
+   "sha256": "ecd6effc58d964c6ed3ae3c688ce79506ab4878b14e1b9b0e387da72e6ca8bb5",
+   "size": 1760167,
+   "url": "https://uk4drivers.co.uk/updates/hive_hot_water.c4z"
+  },
+  {
+   "file": "lightwave_fast_bridge.c4z",
+   "version": 2214,
+   "sha256": "7244838590b6694a1c77778671ebcd9cc58e01dc43a59abea0d48ae8ffa5aae6",
+   "size": 51204,
+   "url": "https://uk4drivers.co.uk/updates/lightwave_fast_bridge.c4z"
+  },
+  {
+   "file": "lightwave_fast_dimmer.c4z",
+   "version": 1214,
+   "sha256": "158c9f7f24b5d52a51b2f7266c808e2ff579d957bc5d4499b988bd1dc07c4c88",
+   "size": 15283,
+   "url": "https://uk4drivers.co.uk/updates/lightwave_fast_dimmer.c4z"
+  },
+  {
+   "file": "lightwave_fast_relay.c4z",
+   "version": 1214,
+   "sha256": "3723fa9e1a5bd52ffb04f0fef951d3a5936c540d64a7c8717fbf881f1f010fb5",
+   "size": 15312,
+   "url": "https://uk4drivers.co.uk/updates/lightwave_fast_relay.c4z"
+  },
+  {
+   "file": "tuya_bridge.c4z",
+   "version": 2202,
+   "sha256": "b6f1a950039db417516b8888d7e5ab0617e645a54e4c59ef61855fbda0623f96",
+   "size": 48770,
+   "url": "https://uk4drivers.co.uk/updates/tuya_bridge.c4z"
+  },
+  {
+   "file": "tuya_light.c4z",
+   "version": 1202,
+   "sha256": "59f75eb5b1f0073f108e40724d0fdec0a95cc4341c97b676caedb861db2ea0fd",
+   "size": 32038,
+   "url": "https://uk4drivers.co.uk/updates/tuya_light.c4z"
+  },
+  {
+   "file": "tuya_sensor.c4z",
+   "version": 1202,
+   "sha256": "c5ab54d8de81fc3e15d0cf89531aaaab9082af86436aa535d05d8bee8c6b3534",
+   "size": 23617,
+   "url": "https://uk4drivers.co.uk/updates/tuya_sensor.c4z"
+  },
+  {
+   "file": "tuya_thermostat.c4z",
+   "version": 1202,
+   "sha256": "f4f10071387fe61377fab884f495b4ba145662e647636d3c252d0f2c81c3d6ff",
+   "size": 25793,
+   "url": "https://uk4drivers.co.uk/updates/tuya_thermostat.c4z"
+  },
+  {
+   "file": "uk4drivers_licence.c4z",
+   "version": 1210,
+   "sha256": "68a41235b3b62951d51e16f36ebd4c17e6e8054a37ae1bce95eea8dc62c78047",
+   "size": 27120,
+   "url": "https://uk4drivers.co.uk/updates/uk4drivers_licence.c4z"
+  }
+ ],
+ "sig": "41bb82d6ceb605ff15424e8a9ffff1d16174900a6ffba9e3ae7d472b1fb715ab"
+}
