@@ -1,6 +1,6 @@
 {
  "v": 1,
- "ts": 1796330150,
+ "ts": 1796332026,
  "drivers": [
   {
    "file": "Ajax_Camera_DoorBell.c4z",
@@ -64,6 +64,20 @@
    "sha256": "2ae352588c319ebfe11fda971a0bfb284ec740f63ba09df327ee5294123c66ae",
    "size": 434710,
    "url": "https://uk4drivers.co.uk/updates/Samsung_TV.c4z"
+  },
+  {
+   "file": "daikin_bridge.c4z",
+   "version": 2200,
+   "sha256": "47943bb9397c5b496c295d39e5e96125bb9d24d268dd53ad860915e090cea685",
+   "size": 58678,
+   "url": "https://uk4drivers.co.uk/updates/daikin_bridge.c4z"
+  },
+  {
+   "file": "daikin_unit.c4z",
+   "version": 1200,
+   "sha256": "84cc8ee87d4332feb143de2e315bf2fecef184e103102d41b74cf80c14640d98",
+   "size": 84028,
+   "url": "https://uk4drivers.co.uk/updates/daikin_unit.c4z"
   },
   {
    "file": "dooya_connector_blind.c4z",
@@ -207,11 +221,11 @@
   },
   {
    "file": "uk4drivers_licence.c4z",
-   "version": 1216,
-   "sha256": "d994b54a028662294fd3f6d667ee44171b78146f87c52b14d94f16ebef97ada2",
-   "size": 39137,
+   "version": 1217,
+   "sha256": "82283391157d9dabcb617b792a27e642307cf2462b5601788cddcc874d9d7a82",
+   "size": 39169,
    "url": "https://uk4drivers.co.uk/updates/uk4drivers_licence.c4z"
   }
  ],
- "sig": "47882bdb87651223a7d9c871a51ea340700c2f5d11967ddfbf5561e4e35251ff"
+ "sig": "2889388d1cb834b65a2c8f2b2c8efe9998a099aa8ff7037ed09b70f1118d284e"
 }
