@@ -1,6 +1,6 @@
 {
  "v": 1,
- "ts": 1796333663,
+ "ts": 1796334827,
  "drivers": [
   {
    "file": "Ajax_Camera_DoorBell.c4z",
@@ -67,16 +67,16 @@
   },
   {
    "file": "daikin_bridge.c4z",
-   "version": 2202,
-   "sha256": "2108f26e234cf0bffd59fb06150951e441276b743f76c23365ede9455c720785",
-   "size": 60042,
+   "version": 2203,
+   "sha256": "705d76239e079146a4fe707d08914a4ca83d823033fa388b694158b470d0aeb3",
+   "size": 62814,
    "url": "https://uk4drivers.co.uk/updates/daikin_bridge.c4z"
   },
   {
    "file": "daikin_unit.c4z",
-   "version": 1202,
-   "sha256": "470fc5689bfa93180059634521b15a49c009fe3dadfa3ba916bb29ad495f3ad3",
-   "size": 84031,
+   "version": 1203,
+   "sha256": "1ae4ca59a1e6ba1fed599da4c67b79195e0107fe1b9a9f4acf286768efd3f015",
+   "size": 84927,
    "url": "https://uk4drivers.co.uk/updates/daikin_unit.c4z"
   },
   {
@@ -227,5 +227,5 @@
    "url": "https://uk4drivers.co.uk/updates/uk4drivers_licence.c4z"
   }
  ],
- "sig": "2a84e8cf37dca3b4d20ef225e0d331f84429b6bdebc825d9220c7a1eeb7dedc2"
+ "sig": "db0deebcb76a3d5b1e59e451961f53e558315f46bb6451cb8ae16517273e01ef"
 }
