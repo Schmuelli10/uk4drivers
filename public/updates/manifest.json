@@ -1,6 +1,6 @@
 {
  "v": 1,
- "ts": 1796327750,
+ "ts": 1796328170,
  "drivers": [
   {
    "file": "Ajax_Camera_DoorBell.c4z",
@@ -60,9 +60,9 @@
   },
   {
    "file": "Samsung_TV.c4z",
-   "version": 2127,
-   "sha256": "8845d299091921f13b3fa591ea5e70b2f714a5775f38faa907cbb567d7d12647",
-   "size": 433035,
+   "version": 2129,
+   "sha256": "2ae352588c319ebfe11fda971a0bfb284ec740f63ba09df327ee5294123c66ae",
+   "size": 434710,
    "url": "https://uk4drivers.co.uk/updates/Samsung_TV.c4z"
   },
   {
@@ -171,5 +171,5 @@
    "url": "https://uk4drivers.co.uk/updates/uk4drivers_licence.c4z"
   }
  ],
- "sig": "41bb82d6ceb605ff15424e8a9ffff1d16174900a6ffba9e3ae7d472b1fb715ab"
+ "sig": "7152f8a7c1959fc19d46ff1a344350ced72c04d7c6bec69ed22b8ee8a12f2c01"
 }
