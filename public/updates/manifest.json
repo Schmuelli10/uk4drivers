@@ -1,6 +1,6 @@
 {
  "v": 1,
- "ts": 1796336618,
+ "ts": 1796336814,
  "drivers": [
   {
    "file": "Ajax_Camera_DoorBell.c4z",
@@ -172,23 +172,23 @@
   },
   {
    "file": "lightwave_fast_bridge.c4z",
-   "version": 2214,
-   "sha256": "7244838590b6694a1c77778671ebcd9cc58e01dc43a59abea0d48ae8ffa5aae6",
-   "size": 51204,
+   "version": 2215,
+   "sha256": "aaa4432971c8dd64d64567d4fcfba83c95e86a77d122d2a5c1f6566cf70874ed",
+   "size": 52358,
    "url": "https://uk4drivers.co.uk/updates/lightwave_fast_bridge.c4z"
   },
   {
    "file": "lightwave_fast_dimmer.c4z",
-   "version": 1214,
-   "sha256": "158c9f7f24b5d52a51b2f7266c808e2ff579d957bc5d4499b988bd1dc07c4c88",
-   "size": 15283,
+   "version": 1215,
+   "sha256": "e5db95c0ead2b68879fa3549b376ac94855a96f88e177aef3a9318c318405512",
+   "size": 15314,
    "url": "https://uk4drivers.co.uk/updates/lightwave_fast_dimmer.c4z"
   },
   {
    "file": "lightwave_fast_relay.c4z",
-   "version": 1214,
-   "sha256": "3723fa9e1a5bd52ffb04f0fef951d3a5936c540d64a7c8717fbf881f1f010fb5",
-   "size": 15312,
+   "version": 1215,
+   "sha256": "cc93dc743d836d0c9fee0b63270d613cf03ae7367d89d65d39cf55dacf41f7ea",
+   "size": 15345,
    "url": "https://uk4drivers.co.uk/updates/lightwave_fast_relay.c4z"
   },
   {
@@ -227,5 +227,5 @@
    "url": "https://uk4drivers.co.uk/updates/uk4drivers_licence.c4z"
   }
  ],
- "sig": "9db0c339731c7583c20668ab825dba13162f5679588bdc0d8562938f6c9729eb"
+ "sig": "5c67c945d1011b2e50679bc634e2dc6b4b6694a3e0c95d706fefffef5ed98a90"
 }
